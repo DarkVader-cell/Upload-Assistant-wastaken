@@ -4199,6 +4199,54 @@ const serializeReleaseGroupOverrides = (groups) =>
     ),
   );
 
+function ReleaseGroupMetadataOrder({ item, pathParts, pendingValue, onValueChange }) {
+  const parse = (value) => {
+    try {
+      const parsed = typeof value === "string" ? JSON.parse(value) : (value ?? {});
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  };
+  const groups = parse(pendingValue ?? item.value);
+  const providers = (item.supported_trackers || []).map(String);
+  const [newName, setNewName] = useState("");
+  const update = (next) => onValueChange([...pathParts, item.key], JSON.stringify(next), {
+    originalValue: JSON.stringify(parse(item.value)), isSensitive: false, isRedacted: false, readOnly: false,
+  });
+  const addGroup = () => {
+    const name = newName.trim();
+    if (!name || Object.keys(groups).some((key) => key.toLowerCase() === name.toLowerCase())) return;
+    update({ ...groups, [name]: [] }); setNewName("");
+  };
+  const addProvider = (name, provider) => {
+    if (!provider || (groups[name] || []).includes(provider)) return;
+    update({ ...groups, [name]: [...(groups[name] || []), provider] });
+  };
+  const move = (name, index, delta) => {
+    const values = [...(groups[name] || [])];
+    const target = index + delta;
+    if (target < 0 || target >= values.length) return;
+    [values[index], values[target]] = [values[target], values[index]];
+    update({ ...groups, [name]: values });
+  };
+  return <section className="ua-config-accordion overflow-hidden rounded-xl border" data-testid="release-group-metadata-order">
+    <div className="ua-config-accordion-trigger flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div><h3 className="text-sm font-semibold">Release Group Metadata Provider Order</h3>
+        <p className="ua-config-service-description mt-1 text-xs">Saved providers are tried first, then the remaining default providers (for example, Kitsune → Aither; this is not a hardcoded rule).</p></div>
+      <button type="button" className="ua-config-service-action rounded-md border px-2.5 py-1.5 text-xs" onClick={() => update({})}>Reset all</button>
+    </div>
+    <div className="ua-config-accordion-panel space-y-3 border-t p-4">
+      <p className="ua-config-service-description text-xs">Use supported provider codes below. Add a group, then add providers and move them up or down.</p>
+      <div className="flex gap-2"><input aria-label="New release group" className="ua-config-input min-w-0 flex-1 rounded-md border px-3 py-2 text-sm" value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Kitsune" /><button type="button" className="ua-config-service-action rounded-md border px-3 py-2 text-xs font-semibold" onClick={addGroup}>Add group</button></div>
+      {Object.keys(groups).map((name) => <div key={name} className="rounded-lg border p-3">
+        <div className="flex items-center justify-between gap-2"><strong className="text-sm">{name}</strong><button type="button" className="rounded-md border border-red-500/40 px-2 py-1 text-xs text-red-500" onClick={() => { const next = { ...groups }; delete next[name]; update(next); }}>Remove</button></div>
+        <div className="mt-2 flex flex-wrap gap-2">{(groups[name] || []).map((provider, index) => <span key={`${provider}-${index}`} className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs"><code>{provider}</code><button type="button" aria-label={`Move ${provider} up`} disabled={!index} onClick={() => move(name, index, -1)}>↑</button><button type="button" aria-label={`Move ${provider} down`} disabled={index === groups[name].length - 1} onClick={() => move(name, index, 1)}>↓</button><button type="button" aria-label={`Remove ${provider}`} onClick={() => update({ ...groups, [name]: groups[name].filter((_, i) => i !== index) })}>×</button></span>)}</div>
+        <select aria-label={`Add provider for ${name}`} className="ua-config-input mt-2 rounded-md border px-2 py-1 text-sm" value="" onChange={(event) => addProvider(name, event.target.value)}><option value="">Add supported provider…</option>{providers.filter((provider) => !(groups[name] || []).includes(provider)).map((provider) => <option key={provider} value={provider}>{provider}</option>)}</select>
+      </div>)}
+      {!Object.keys(groups).length && <p className="ua-config-service-description text-sm">No release-group preferences configured.</p>}
+    </div>
+  </section>;
+}
+
 function ReleaseGroupOverrides({
   item,
   pathParts,
@@ -8599,8 +8647,11 @@ function ItemList({
           const releaseGroupOverrides = (item.children || []).find(
             (child) => child.key === "tag_overrides",
           );
+          const releaseGroupMetadataOrder = (item.children || []).find(
+            (child) => child.key === "release_group_metadata_order",
+          );
           const descriptionSettings = (item.children || []).filter(
-            (child) => child.key !== "tag_overrides",
+            (child) => child.key !== "tag_overrides" && child.key !== "release_group_metadata_order",
           );
 
           return (
@@ -8630,6 +8681,18 @@ function ItemList({
                   </div>
                 </div>
               </section>
+              {releaseGroupMetadataOrder && (
+                <ReleaseGroupMetadataOrder
+                  item={releaseGroupMetadataOrder}
+                  pathParts={pathParts}
+                  pendingValue={
+                    pendingChanges?.get(
+                      [...pathParts, releaseGroupMetadataOrder.key].join("/"),
+                    )?.value
+                  }
+                  onValueChange={onValueChange}
+                />
+              )}
               {releaseGroupOverrides && (
                 <ReleaseGroupOverrides
                   item={releaseGroupOverrides}

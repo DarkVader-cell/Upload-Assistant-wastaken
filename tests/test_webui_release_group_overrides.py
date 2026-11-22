@@ -34,6 +34,26 @@ def test_copied_example_documents_groups_without_enabling_them(tmp_path, monkeyp
     assert next(item for item in items if item["key"] == "tag_overrides")["value"] == {}
 
 
+def test_release_group_metadata_order_ui_editor_is_wired():
+    source = (server.CODE_DIR / "web_ui" / "static" / "js" / "config_app.js").read_text(encoding="utf-8")
+    assert "ReleaseGroupMetadataOrder" in source
+    assert "release_group_metadata_order" in source
+    assert "Reset all" in source
+
+
+def test_release_group_metadata_order_is_an_editable_settings_item(monkeypatch):
+    monkeypatch.setattr(server, "api_trackers", {"AITHER"}, raising=False)
+    items = server._build_config_items(
+        {"release_group_metadata_order": {"Kitsune": ["AITHER"]}},
+        {"release_group_metadata_order": {"Kitsune": ["AITHER"]}},
+        {"DEFAULT/release_group_metadata_order": ["saved order: remaining default providers"]}, {}, ["DEFAULT"],
+    )
+    item = next(item for item in items if item["key"] == "release_group_metadata_order")
+    assert item["value"] == {"Kitsune": ["AITHER"]}
+    assert "AITHER" in item["supported_trackers"]
+    assert "remaining default providers" in " ".join(item["help"])
+
+
 def test_saved_sample_named_group_remains_editable():
     user = {"tag_overrides": {"MyAwesomeGroupTag": {"custom_signature": "saved text"}}}
     items = server._build_config_items({"tag_overrides": {}}, user, {}, {}, ["DEFAULT"])
@@ -48,7 +68,10 @@ def config_files(tmp_path: Path, monkeypatch):
     example_path = code_dir / "data" / "example_config.py"
     config_path = state_dir / "data" / "config.py"
     example = {
-        "DEFAULT": {"tag_overrides": {"SampleGroup": {"custom_signature": "example"}}},
+        "DEFAULT": {
+            "tag_overrides": {"SampleGroup": {"custom_signature": "example"}},
+            "release_group_metadata_order": {},
+        },
         "TRACKERS": {"AITHER": {"api_key": ""}},
     }
     user = {
@@ -182,6 +205,16 @@ def test_invalid_maps_do_not_modify_config(config_files, value):
     assert status == 400
     assert result["success"] is False
     assert config_path.read_bytes() == original
+
+
+def test_invalid_release_group_metadata_order_does_not_modify_config(config_files):
+    _, config_path = config_files
+    original = config_path.read_bytes()
+    for value in ({"Kitsune": "AITHER"}, {"Kitsune": ["AITHER", "AITHER"]}, {"Kitsune": [""]}):
+        result, status = update(["DEFAULT", "release_group_metadata_order"], value)
+        assert status == 400
+        assert result["success"] is False
+        assert config_path.read_bytes() == original
 
 
 def test_unknown_tracker_scope_does_not_modify_config(config_files):

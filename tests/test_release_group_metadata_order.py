@@ -37,8 +37,8 @@ def test_webui_keeps_group_order_setting_visible():
         ["DEFAULT"],
     )
     setting = next(item for item in items if item["key"] == "release_group_metadata_order")
-    assert setting["children"][0]["key"] == "Kitsune"
-    assert setting["children"][0]["value"] == ["AITHER"]
+    assert setting["value"] == {"Kitsune": ["AITHER"]}
+    assert "AITHER" in setting["supported_trackers"]
 
 
 def test_invalid_group_or_duplicate_provider_does_not_drop_fallbacks():

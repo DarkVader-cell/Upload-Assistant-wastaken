@@ -3870,6 +3870,31 @@ def _is_release_group_override_path(path: list[str]) -> bool:
     return path == ["DEFAULT", "tag_overrides"] or (len(path) == 3 and path[0] == "TRACKERS" and path[2] == "tag_overrides")
 
 
+def _is_release_group_metadata_order_path(path: list[str]) -> bool:
+    return path == ["DEFAULT", "release_group_metadata_order"]
+
+
+def _validate_release_group_metadata_order(value: object) -> None:
+    if not _is_obj_dict(value):
+        raise ValueError("Release-group metadata order must be a dictionary.")
+    seen_groups: set[str] = set()
+    for name, providers in value.items():
+        if not isinstance(name, str) or not name.strip().lstrip("-") or any(ord(char) < 32 for char in name):
+            raise ValueError("Each release group needs a non-empty name without control characters.")
+        normalized = name.strip().lstrip("-").casefold()
+        if normalized in seen_groups:
+            raise ValueError(f"Duplicate release group: {name}.")
+        seen_groups.add(normalized)
+        if not isinstance(providers, list) or any(not isinstance(provider, str) or not provider.strip() for provider in providers):
+            raise ValueError(f"Provider order for {name} must be a list of non-empty provider codes.")
+        seen: set[str] = set()
+        for provider in providers:
+            code = provider.strip().upper()
+            if code in seen:
+                raise ValueError(f"Duplicate provider in {name}: {provider}.")
+            seen.add(code)
+
+
 def _validate_release_group_overrides(value: object) -> None:
     """Reject malformed maps and names that collide under description matching."""
     if not _is_obj_dict(value):
@@ -4017,7 +4042,19 @@ def _build_config_items(
         if subsection_label != current_subsection:
             flush_subsection()
             current_subsection = subsection_label
-        if _is_release_group_override_path(key_path):
+        if _is_release_group_metadata_order_path(key_path):
+            from src.trackersetup import api_trackers
+
+            item = {
+                "key": key,
+                "value": _json_safe(user_value if key in user_dict else {}),
+                "example_value": {},
+                "source": "config" if key in user_dict else "example",
+                "children": [],
+                "help": help_text or comments_map.get("DEFAULT/release_group_metadata_order", []),
+                "supported_trackers": sorted(str(name) for name in api_trackers),
+            }
+        elif _is_release_group_override_path(key_path):
             # Example group names are documentation, not inherited user entries.
             item: ConfigItem = {
                 "key": key,
@@ -6434,6 +6471,7 @@ def _apply_config_update(source: str, example_config: dict[str, Any], data: dict
             if example_value is None:
                 example_value = saved_tracker[key] if saved_tracker[key] is not None else ""
     is_release_group_override = _is_release_group_override_path(path)
+    is_release_group_metadata_order = _is_release_group_metadata_order_path(path)
     if is_release_group_override:
         if not isinstance(_get_nested_value(example_config, path[:-1]), Mapping):
             raise ValueError("Unknown release group override scope")
@@ -6476,6 +6514,8 @@ def _apply_config_update(source: str, example_config: dict[str, Any], data: dict
         raise ValueError(f"Invalid {key} value")
     if is_release_group_override:
         _validate_release_group_overrides(coerced_value)
+    if is_release_group_metadata_order:
+        _validate_release_group_metadata_order(coerced_value)
     new_value_literal = _python_literal(coerced_value)
 
     # Keep optional WebUI-managed values out of config.py when they are unused.
