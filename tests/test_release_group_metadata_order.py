@@ -2,6 +2,7 @@
 
 from src.get_tracker_data import release_group_tracker_order
 from src.meta import Meta
+from web_ui.server import _build_config_items
 
 
 def test_group_preference_moves_aither_before_normal_fallback():
@@ -25,6 +26,19 @@ def test_unconfigured_or_disabled_preference_falls_back_normally():
     assert release_group_tracker_order(meta, {"Kitsune": ["AITHER"]}, normal, available=set()) == normal
     assert release_group_tracker_order(meta, {"Other": ["AITHER"]}, normal) == normal
     assert release_group_tracker_order(meta, {"Kitsune": {"tracker": "AITHER"}}, normal) == normal
+
+
+def test_webui_keeps_group_order_setting_visible():
+    items = _build_config_items(
+        {"release_group_metadata_order": {}},
+        {"release_group_metadata_order": {"Kitsune": ["AITHER"]}},
+        {},
+        {},
+        ["DEFAULT"],
+    )
+    setting = next(item for item in items if item["key"] == "release_group_metadata_order")
+    assert setting["children"][0]["key"] == "Kitsune"
+    assert setting["children"][0]["value"] == ["AITHER"]
 
 
 def test_invalid_group_or_duplicate_provider_does_not_drop_fallbacks():
