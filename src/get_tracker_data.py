@@ -31,6 +31,61 @@ def _is_str_dict(val: object) -> TypeIs[dict[str, Any]]:
     return isinstance(val, dict)
 
 
+def _normalized_release_group(value: object) -> str:
+    """Normalize a detected release-group tag for config matching."""
+    return str(value or "").strip().lstrip("-").casefold()
+
+
+def release_group_tracker_order(
+    meta: Meta,
+    configured_order: object,
+    normal_order: list[str],
+    available: set[str] | None = None,
+) -> list[str]:
+    """Apply a release-group preference without changing the normal fallback.
+
+    This only orders filename-based fallback searches. Explicit tracker IDs use
+    their existing candidate path and are deliberately not affected here.
+    Invalid groups/providers, disabled providers, and duplicate names are
+    ignored; the remaining normal order is always retained.
+    """
+    group = _normalized_release_group(getattr(meta, "tag", ""))
+    if not group or not isinstance(configured_order, Mapping):
+        return list(normal_order)
+
+    preferred: object | None = None
+    for raw_group, value in configured_order.items():
+        if _normalized_release_group(raw_group) == group:
+            preferred = value
+            break
+    if preferred is None:
+        return list(normal_order)
+    if isinstance(preferred, str):
+        preferred_names = [part.strip() for part in preferred.split(",")]
+    elif isinstance(preferred, (list, tuple)):
+        preferred_names = [str(part).strip() for part in preferred]
+    else:
+        return list(normal_order)
+
+    normal_by_canonical: dict[str, str] = {}
+    for name in normal_order:
+        canonical = Meta.canonical_tracker_name(str(name))
+        normal_by_canonical.setdefault(canonical, str(name))
+    available_canonical = {Meta.canonical_tracker_name(str(name)) for name in available} if available is not None else None
+    result: list[str] = []
+    seen: set[str] = set()
+    for raw_name in preferred_names:
+        canonical = Meta.canonical_tracker_name(raw_name)
+        if not canonical or canonical in seen or canonical not in normal_by_canonical:
+            continue
+        if available_canonical is not None and canonical not in available_canonical:
+            continue
+        result.append(normal_by_canonical[canonical])
+        seen.add(canonical)
+    result.extend(name for name in normal_order if Meta.canonical_tracker_name(str(name)) not in seen)
+    return result
+
+
 class TrackerDataManager:
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
@@ -448,6 +503,15 @@ class TrackerDataManager:
                 tracker_order = ["PASSTHEPOPCORN", "HDBITS", "BEYONDHD", *other_api]
                 if meta.hdb_manual:
                     tracker_order.remove("HDBITS")
+
+                # Group preferences only affect this filename-based fallback.
+                # Explicit tracker IDs above retain their existing semantics.
+                tracker_order = release_group_tracker_order(
+                    meta,
+                    self.default_config.get("release_group_metadata_order", {}),
+                    tracker_order,
+                    available={name for name in tracker_order if self._search_enabled(name)},
+                )
 
                 if cat == "TV" or meta.category == "TV":
                     logger.debug("[yellow]Detected TV content, skipping PASSTHEPOPCORN tracker check")

@@ -31,6 +31,7 @@ DEFAULT_KEYS = frozenset(
         "prowlarr_api_key",
         "music_discogs_token",
         "default_trackers",
+        "release_group_metadata_order",
     }
 )
 

@@ -264,6 +264,14 @@ config: dict[str, Any] = {
         "tracker_description_mode": "text",
         # Maximum number of tracker-ID metadata candidates queried at once.
         "tracker_search_concurrency": 4,
+        # Optional filename-based metadata lookup preferences by source release group.
+        # Preferred trackers are tried first, then the normal configured order continues.
+        # Names are case-insensitive and may include a leading hyphen; unknown,
+        # disabled, or duplicate trackers are ignored. Explicit tracker IDs are unchanged.
+        # Example: a Kitsune release tries Aither first, then the normal fallback order.
+        "release_group_metadata_order": {
+            # "Kitsune": ["AITHER"],
+        },
         # Query tracker metadata only when a torrent ID comes from a client comment or --tracker-id.
         "tracker_comment_only": True,
         # Use matching client torrents when region or distributor IDs are missing.
