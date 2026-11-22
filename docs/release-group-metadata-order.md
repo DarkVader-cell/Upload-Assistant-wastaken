@@ -19,6 +19,7 @@ so an unavailable Aither falls through normally.
 This setting affects only filename-based fallback metadata searches when no
 explicit tracker torrent ID is present. Searches driven by explicit IDs or
 `--tracker-id` keep their existing behavior; a configured group preference never
-overrides a manually supplied ID. The Web UI configuration editor exposes the
-setting from the example config, and config bundles carry it as a `DEFAULT`
-setting.
+overrides a manually supplied ID. The Web UI configuration endpoint preserves and displays saved mapping entries
+(the generic mapping editor represents them as child rows). If no entries exist,
+add the mapping to `DEFAULT` in `config.py` first; the example config documents
+the shape. Config bundles carry it as a `DEFAULT` setting.
