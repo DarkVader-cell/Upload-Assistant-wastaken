@@ -1,26 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Load the optional Whatbox connection settings when this helper is invoked
-# directly.  `source whatbox.env` alone does not export its variables to this
-# child process, so export assignments while loading it.
-whatbox_env_file="${UA_WHATBOX_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/upload-assistant/whatbox.env}"
-if [[ -r "$whatbox_env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    source "$whatbox_env_file"
-    set +a
-fi
-
 repo_dir="${UA_REPO_DIR:-/home/artemis/Upload-Assistant-wastaken}"
 compose_file="${UA_COMPOSE_FILE:-/opt/yams/docker-compose.yaml}"
 env_file="${UA_COMPOSE_ENV:-/opt/yams/.env}"
-whatbox_user="${UA_WHATBOX_USER:-artemisprime}"
-whatbox_ssd_host="${UA_WHATBOX_SSD_HOST:-clementine.whatbox.ca}"
-whatbox_hdd_host="${UA_WHATBOX_HDD_HOST:-destiny.whatbox.ca}"
-whatbox_ssd_repo="${UA_WHATBOX_SSD_REPO:-/mnt/nvme11n1/artemisprime/Upload-Assistant-wastaken}"
-whatbox_hdd_repo="${UA_WHATBOX_HDD_REPO:-/home/artemisprime/Upload-Assistant-wastaken}"
-whatbox_image="${UA_WHATBOX_IMAGE:-ghcr.io/darkvader-cell/upload-assistant-wastaken:latest}"
+load_whatbox() {
+    local f="${UA_WHATBOX_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/upload-assistant/whatbox.env}"
+    if [[ -r "$f" ]]; then source "$f"; fi
+    whatbox_user="${UA_WHATBOX_USER:-artemisprime}"
+    whatbox_hdd_host="${UA_WHATBOX_HDD_HOST:-destiny.whatbox.ca}"
+    whatbox_hdd_repo="${UA_WHATBOX_HDD_REPO:-/home/artemisprime/Upload-Assistant-wastaken}"
+    whatbox_image="${UA_WHATBOX_IMAGE:-ghcr.io/darkvader-cell/upload-assistant-wastaken:latest}"
+}
 
 update_local() {
     echo "Updating local homelab..."
@@ -62,40 +53,14 @@ update_whatbox_client() {
          exit 1"
 }
 
-update_whatbox_ssd() {
-    : "${UA_WHATBOX_PASSWORD:?Set UA_WHATBOX_PASSWORD in ~/.config/upload-assistant/whatbox.env}"
-    update_whatbox_client "SSD" "$whatbox_ssd_host" "$whatbox_ssd_repo" "12346"
-}
-
 update_whatbox_hdd() {
+    load_whatbox
     : "${UA_WHATBOX_PASSWORD:?Set UA_WHATBOX_PASSWORD in ~/.config/upload-assistant/whatbox.env}"
     update_whatbox_client "HDD" "$whatbox_hdd_host" "$whatbox_hdd_repo" "12347"
 }
 
-update_whatbox() {
-    update_whatbox_ssd
-    update_whatbox_hdd
-}
-
 case "${1:-}" in
-    local)
-        update_local
-        ;;
-    whatbox|whatbox-all)
-        update_whatbox
-        ;;
-    whatbox-ssd)
-        update_whatbox_ssd
-        ;;
-    whatbox-hdd)
-        update_whatbox_hdd
-        ;;
-    "")
-        update_local
-        update_whatbox
-        ;;
-    *)
-        echo "Usage: ua update [local|whatbox|whatbox-ssd|whatbox-hdd]" >&2
-        exit 2
-        ;;
+    local) update_local ;;
+    whatbox|whatbox-all|whatbox-hdd) update_whatbox_hdd ;;
+    *) echo 'Usage: scripts/ua-update local|whatbox-hdd (explicit target required; SSD retired)' >&2; exit 2 ;;
 esac

@@ -115,28 +115,7 @@ podman compose -f docker-compose.local.yml up -d --no-build upload-assistant-was
 curl -fsS http://127.0.0.1:12347/api/health
 ```
 
-From the maintained checkout, the deployment wrapper updates the local
-homelab client, the Clementine SSD client, and the Destiny HDD client in
-sequence:
-
-```bash
-./scripts/ua-update
-```
-
-Use `./scripts/ua-update local`, `./scripts/ua-update whatbox-ssd`, or
-`./scripts/ua-update whatbox-hdd` for one client only. The `whatbox` alias
-updates both Whatbox clients. The wrapper pulls the published image, removes
-only the named UA container/pod, recreates the UA service without building on
-the seedboxes, and waits for the WebUI health endpoint; it does not touch
-persistent `docker-data/` state. Whatbox credentials are read from the local
-`whatbox.env` file and are never committed.
-
-Apply the same update to the Clementine client from its own checkout; its
-WebUI health endpoint is on port `12346`. With the installed
-`podman-compose`, use `up -d --no-build` after the pull. Do not add
-`--force-recreate`: that version can remove the old container before raising
-an internal error. The normal `up -d --no-build` command recreates a missing
-or changed UA service safely.
+For upstream ports, verification, publishing, and rollout, use the [UA maintenance skill](../skills/ua-maintenance/SKILL.md). `scripts/ua-update` requires an explicit target: `local` or `whatbox-hdd` (Destiny). Clementine SSD is not an update target. Historical handoff instructions do not imply an active UA deployment. On the operator workstation, use the `ua-seedbox-access` skill for HBD source deployments and current connection procedures.
 
 The current published image creates a checkout-default configuration during
 startup. Keep `UA_DATA_DIR=/Upload-Assistant` and the existing
