@@ -123,6 +123,7 @@ from src.trackerhandle import process_trackers, resume_acknowledged_clients
 from src.trackers.common import Common
 from src.trackers.GAZELLE.alpharatio import AlphaRatio
 from src.trackers.GAZELLE.passthepopcorn import PassThePopcorn
+from src.trackers.retroflix import bearer_authorization
 from src.trackersetup import TrackerSetup, api_trackers, http_trackers, other_api_trackers, tracker_class_map
 from src.trackerstatus import TrackerStatusManager, run_tracker_checks
 from src.tvdb import close_tvdb
@@ -3726,7 +3727,7 @@ async def process_cross_seeds(meta: Meta) -> None:
         if tracker == "RETROFLIX":
             headers = {
                 "accept": "application/json",
-                "Authorization": config["TRACKERS"][tracker]["api_key"].strip(),
+                "Authorization": bearer_authorization(config["TRACKERS"][tracker]["api_key"].strip()),
             }
 
         if tracker == "ALPHARATIO" and download_url:
