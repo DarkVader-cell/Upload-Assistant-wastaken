@@ -2,19 +2,24 @@
 import asyncio
 import json
 import platform
+import re
+from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 import aiofiles
+import bencodepy
 import httpx
 from rich.markup import escape
 
-from src import payload_preview
+from src import payload_preview, webui_events
 from src.cogs.redaction import Redaction
 from src.console import logger
 from src.get_desc import DescriptionBuilder
 from src.languages import languages_manager
-from src.manual_input import Question, ask, choices_from
+from src.manual_input import Question, ask, choices_from, confirm_override, is_interactive
 from src.mediainfo import strip_report_by_line
 from src.meta import Meta
 from src.torrent_policy import ANTHELION_POLICY
@@ -308,6 +313,64 @@ class Anthelion:
         }
         return payload_preview.describe(self.tracker, data, specs, deferred=deferred)
 
+    async def _confirm_trump(self, meta: Meta, conflict: dict[str, Any]) -> tuple[str, str] | None:
+        key = conflict.get("trump_key")
+        target = str(conflict.get("dupe_of", ""))
+        slot = conflict.get("slot")
+        url = f"{self.base_url}/torrents.php?torrentid={target}"
+        if not (
+            isinstance(key, str)
+            and len(key) == 16
+            and key.isascii()
+            and key.isalnum()
+            and re.fullmatch(r"[1-9][0-9]*", target)
+            and conflict.get("dupe_url") == url
+            and isinstance(slot, str)
+            and slot.strip()
+        ):
+            return None
+        try:
+            expiry = datetime.fromisoformat(str(conflict.get("expires")))
+        except ValueError:
+            return None
+        if expiry.tzinfo is None or expiry <= datetime.now(UTC) or not is_interactive(meta):
+            return None
+        prompt = f"Confirm your upload is superior to {url} in {slot}, not a duplicate, and submit a trump report to staff?"
+        with webui_events.field_prompt("Confirm ANT trump", {"Occupied slot": slot, "Existing torrent": url}, focus="Confirmation", hint=prompt):
+            if not await confirm_override(meta, prompt):
+                return None
+        reason = meta.get("ANTHELION_trump_reason") or meta.get("anthelion_trump_reason") or self.tracker_config.get("trump_reason")
+        if not reason:
+            reason = await ask(
+                meta,
+                Question(
+                    key="anthelion.trump_reason",
+                    kind="text",
+                    prompt="Optional reason for ANT staff (blank for none):",
+                    title="ANT trump reason",
+                    tracker=self.tracker,
+                    remember=False,
+                    empty_ok=True,
+                ),
+            )
+        return (key, str(reason or "").strip()) if datetime.now(UTC) < expiry else None
+
+    async def _download_corrected(self, client: httpx.AsyncClient, url: str, submitted: bytes, destination: Path) -> None:
+        # The download link can contain a passkey. Never persist it or follow redirects.
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or parsed.netloc != "anthelion.me":
+            raise ValueError("unexpected download host")
+        response = await client.get(url, follow_redirects=False)
+        response.raise_for_status()
+        original = bencodepy.decode(submitted)[b"info"]
+        corrected = bencodepy.decode(response.content)[b"info"]
+        if corrected != {**original, b"private": 1, b"source": b"ANT"}:
+            raise ValueError("unexpected torrent contents")
+        with TemporaryDirectory(dir=destination.parent) as temp:
+            staged = Path(temp) / "corrected.torrent"
+            staged.write_bytes(response.content)
+            staged.replace(destination)
+
     async def upload(self, meta: Meta) -> bool:
         await self.common.create_torrent_for_upload(meta, self.tracker, self.source_flag)
         flags = await self.get_flags(meta)
@@ -328,10 +391,7 @@ class Anthelion:
         # value in runtime/config metadata; never hard-code a token in source.
         meta_value = meta.get if hasattr(meta, "get") else lambda key: getattr(meta, key, None)
         slot_token = str(
-            meta_value("ANTHELION_slot_override_token")
-            or meta_value("anthelion_slot_override_token")
-            or self.tracker_config.get("slot_override_token")
-            or ""
+            meta_value("ANTHELION_slot_override_token") or meta_value("anthelion_slot_override_token") or self.tracker_config.get("slot_override_token") or ""
         ).strip()
         if slot_token:
             data["token"] = slot_token
@@ -394,6 +454,8 @@ class Anthelion:
                 data.update({"flagchangereason": "User prompted to add tags manually"})
         data = payload_preview.apply_payload_edits(meta, self.tracker, data)
 
+        data.pop("trump_key", None)
+        data.pop("trump_reason", None)
         headers = {
             "User-Agent": f"{meta.ua_name} {(meta.current_version if meta.current_version is not None else 'github.com/wastaken7/Upload-Assistant')} ({platform.system()} {platform.release()})"
         }
@@ -407,9 +469,9 @@ class Anthelion:
                 max_retries = 5
             retry_delay = 5
             timeout = 40.0
-            trump_retry_used = False
-
-            for attempt in range(max_retries):
+            trump_attempts = 0
+            attempt = 0
+            while attempt < max_retries:
                 try:
                     async with httpx.AsyncClient(timeout=timeout) as client:
                         response = await client.post(url=self.api_url, files=files, data=data, headers=headers)
@@ -417,71 +479,53 @@ class Anthelion:
                             try:
                                 response_data = response.json()
                             except json.JSONDecodeError:
-                                if attempt < max_retries - 1:
-                                    logger.info(
-                                        f"{self.tracker}: [yellow]JSON decode error (HTTP {response.status_code}), retrying in {retry_delay}s... (attempt {attempt + 1}/{max_retries})[/yellow]"
-                                    )
-                                    await asyncio.sleep(retry_delay)
-                                    continue
-                                meta.tracker_status[self.tracker]["status_message"] = "data error: ANTHELION json decode error, the API is probably down"
+                                meta.tracker_status[self.tracker]["status_message"] = "Invalid ANT success response; upload may have succeeded. Check the site before retrying."
                                 return False
 
                             is_success = bool(response_data["success"]) if "success" in response_data else str(response_data.get("status", "")).lower() == "success"
                             if not is_success:
                                 meta.tracker_status[self.tracker]["status_message"] = f"data error: {response_data}"
                                 return False
+                            if response_data.get("download") or "re-download required" in str(response_data.get("message", "")).lower():
+                                try:
+                                    await self._download_corrected(client, response_data.pop("download", ""), torrent_bytes, Path(torrent_file_path))
+                                except Exception:
+                                    meta.tracker_status[self.tracker]["status_message"] = (
+                                        "ANT accepted the upload. Do not re-upload: manually download the corrected torrent before seeding."
+                                    )
+                                    return False
                             meta.tracker_status[self.tracker]["status_message"] = response_data
                             return True
 
                         # Guru+ receives a one-use trump_key in a 409 response.
                         # Re-submit the exact same torrent once with that key. A
                         # non-Guru account receives 403 and never reaches this path.
-                        if response.status_code == 409 and not trump_retry_used:
+                        if response.status_code == 409:
                             try:
                                 conflict = response.json()
-                            except (json.JSONDecodeError, ValueError):
+                            except json.JSONDecodeError, ValueError:
                                 conflict = {}
-                            trump_key = conflict.get("trump_key") if isinstance(conflict, dict) else None
-                            if isinstance(trump_key, str) and trump_key.strip():
-                                trump_retry_used = True
-                                data["trump_key"] = trump_key.strip()
-                                trump_reason = str(
-                                    meta_value("ANTHELION_trump_reason")
-                                    or meta_value("anthelion_trump_reason")
-                                    or self.tracker_config.get("trump_reason")
-                                    or ""
-                                ).strip()
-                                if trump_reason:
-                                    data["trump_reason"] = trump_reason
-                                status = meta.tracker_status.setdefault(self.tracker, {})
-                                status["anthelion_trump_key_used"] = True
-                                for key in ("dupe_of", "dupe_url", "slot", "expires"):
-                                    if isinstance(conflict.get(key), (str, int, float)):
-                                        status[f"anthelion_{key}"] = conflict[key]
-                                logger.info(f"{self.tracker}: 409 slot conflict supplied a trump_key; resubmitting the same torrent as a Guru+ trump.")
-                                continue
-
-                        # 4xx (except 408 and 429) means the upload was refused;
-                        # never spend a one-use trump key on another retry.
-                        if 400 <= response.status_code < 500 and response.status_code not in (408, 429):
-                            meta.tracker_status[self.tracker]["status_message"] = f"data error: HTTP {response.status_code} - {response.text}"
+                            if isinstance(conflict, dict) and (
+                                not trump_attempts or (trump_attempts == 1 and conflict.get("key_error") and conflict.get("trump_key") != data.get("trump_key"))
+                            ):
+                                confirmed = await self._confirm_trump(meta, conflict)
+                                if confirmed:
+                                    key, reason = confirmed
+                                    data = {**data, "trump_key": key}
+                                    data.pop("trump_reason", None)
+                                    if reason:
+                                        data["trump_reason"] = reason
+                                    trump_attempts += 1
+                                    continue
+                            meta.tracker_status[self.tracker]["status_message"] = "HTTP 409: occupied ANT slot; no confirmed, valid trump challenge."
                             return False
 
-                        if trump_retry_used or attempt >= max_retries - 1:
-                            response_data = {"error": f"ANTHELION returned status code: {response.status_code}", "response_content": response.text}
-                            meta.tracker_status[self.tracker]["status_message"] = f"data error - {response_data}"
+                        # Do not persist response bodies: even a refusal can contain an authenticated download URL.
+                        if trump_attempts or response.status_code not in (408, 429, 503) or attempt >= max_retries - 1:
+                            meta.tracker_status[self.tracker]["status_message"] = f"ANT upload failed (HTTP {response.status_code}); check the tracker."
                             return False
-
-                        if attempt < max_retries - 1:
-                            logger.info(
-                                f"{self.tracker}: [yellow]HTTP {response.status_code} error, retrying in {retry_delay} seconds... (attempt {attempt + 1}/{max_retries})[/yellow]"
-                            )
-                            await asyncio.sleep(retry_delay)
-                            continue
-
-                        response_data = {"error": f"ANTHELION returned status code: {response.status_code}", "response_content": response.text}
-                        meta.tracker_status[self.tracker]["status_message"] = f"data error - {response_data}"
-                        return False
+                        attempt += 1
+                        await asyncio.sleep(retry_delay)
 
                 except httpx.TimeoutException:
                     meta.tracker_status[self.tracker]["status_message"] = "data error: ANTHELION request timed out; it may have uploaded, check the tracker before retrying."

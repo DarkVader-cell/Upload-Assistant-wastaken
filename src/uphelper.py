@@ -364,7 +364,9 @@ class UploadHelper:
             interactive = (not meta.unattended or meta.unattended_confirm) and not meta.ask_dupe
             needs_review = bool(dupes) and not season_pack_skip and (meta.dupe is False or (meta.filename_match and meta.file_count_match))
             if not dupes and slot_decision is not None:
-                needs_review = meta.dupe is False and (slot_decision.verdict is Verdict.BLOCK or (slot_decision.verdict is Verdict.REVIEW and bool(slot_decision.conflicts)))
+                needs_review = (slot_decision.verdict is Verdict.REVIEW and slot_decision.requires_evidence) or (
+                    meta.dupe is False and (slot_decision.verdict is Verdict.BLOCK or (slot_decision.verdict is Verdict.REVIEW and bool(slot_decision.conflicts)))
+                )
                 if not needs_review and meta.dupe is False and trump_reports.slot_trumps(slot_decision):
                     # Slot rules found a release the upload replaces: the trump question is a review.
                     if prepared_tracker is None:
@@ -612,7 +614,7 @@ class UploadHelper:
             candidates = [candidate for candidate in candidates if candidate.torrent_id not in protected_ids and (report_ids is None or candidate.torrent_id in report_ids)]
             return candidates if meta.dupe is False else [candidate for candidate in candidates if candidate.reason == trump_reports.EXACT_MATCH]
 
-        if tracker_name in {"LST", "BLUTOPIA"} and slot_decision is not None and slot_decision.constraint_violation:
+        if tracker_name in {"LST", "BLUTOPIA", "BEYONDHD"} and slot_decision is not None and slot_decision.constraint_violation:
             self._show_slot_decision(slot_decision, meta)
             meta[f"{tracker_name}_cross_seed"] = False
             logger.info(f"{tracker_name}: fix the prohibited/MUST issue before uploading; duplicate overrides do not authorize it.")

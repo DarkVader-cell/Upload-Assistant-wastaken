@@ -1002,6 +1002,27 @@ def _row_dict(columns: tuple[str, ...], row: tuple[Any, ...]) -> dict[str, Any]:
     return item
 
 
+def uploaded_paths(paths: Iterable[str], state_dir: str | Path | None = None) -> set[str]:
+    """Exact browsed paths with at least one successful upload, including partial runs."""
+    from itertools import batched
+
+    path = database_path(state_dir)
+    candidates = list(dict.fromkeys(paths))
+    if not candidates or not path.is_file():
+        return set()
+    matches: set[str] = set()
+    with closing(connect_app_db(path)) as db:
+        for batch in batched(candidates, 500):
+            placeholders = ','.join('?' for _ in batch)
+            rows = db.execute(
+                f"SELECT DISTINCT i.path FROM history_items i WHERE i.path IN ({placeholders}) AND i.site_check = 0 "  # noqa: S608
+                "AND EXISTS (SELECT 1 FROM history_trackers t WHERE t.item_id = i.id AND t.status = 'success')",
+                batch,
+            )
+            matches.update(row[0] for row in rows)
+    return matches
+
+
 def list_items(
     state_dir: str | Path | None = None,
     *,

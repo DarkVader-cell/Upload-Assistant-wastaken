@@ -1,4 +1,12 @@
-# Aither/LST trump reports
+# Trump reports
+
+## Anthelion: Guru+ filled-slot uploads
+
+ANT creates its own staff report as part of the upload; UA does not submit a separate report. A filled slot is not permission to replace its occupant. On HTTP 409, open the linked torrent, compare it with your upload, and confirm only if it is superior and not a duplicate. Confirmation defaults to **No**. You may supply an optional reason for staff. UA resends the original torrent bytes with the one-use key only after confirmation. A replacement challenge needs a fresh confirmation. Fully unattended runs stop at the challenge.
+
+A held override token may be consumed by ANT on the **first** request without a challenge. A WEB slot closed by an encode or an existing main media filename still needs a token. A 403 is not a trump challenge. UA sets private and source `ANT`; if ANT corrects the torrent, the API key needs Download permission. If retrieval or verification fails after acceptance, manually download the corrected torrent before seeding; **do not upload again**.
+
+## Aither/LST
 
 UA supports opt-in trump reports on Aither and LST. In attended mode, existing
 **competing slot entries** can be selected for a manual trump report, even when

@@ -141,7 +141,8 @@ def test_encode_caps_are_not_multiplied_per_codec_provider_hdr(count, resolution
     old = [p(f"{resolution}.BluRay.x264-G{i}", id=i) for i in range(count)]
     result = decide(p(f"{resolution}.WEBRip.HDR10.x265-NEW", "NF"), *old)
     assert result.verdict is Verdict.REVIEW and len(result.conflicts) == count
-    assert "1x720p, 2x1080p, 1x2160p" in result.reason
+    assert f"{count}/{count}" in result.reason and resolution in result.reason
+    assert all(other not in result.reason for other in {"720p", "1080p", "2160p"} - {resolution})
 
 
 def test_webrip_needs_comparison_even_different_resolution_from_web_source():

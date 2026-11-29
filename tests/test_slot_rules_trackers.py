@@ -108,7 +108,7 @@ class TestAnthelion:
     def test_2160p_dynamic_range_slots(self) -> None:
         upload = prof(f"{T}.2160p.BluRay.DV.x265-NOGRPA")
         assert verdict(self.rules, upload, prof(f"{T}.2160p.BluRay.HDR.x265-NOGRPB")) is ALLOW
-        assert verdict(self.rules, upload, prof(f"{T}.2160p.BluRay.DV.x265-NOGRPB")) is BLOCK
+        assert verdict(self.rules, upload, prof(f"{T}.2160p.BluRay.DV.x265-NOGRPB")) is REVIEW
 
     def test_av1_and_editions_have_own_slots(self) -> None:
         existing = prof(f"{T}.1080p.BluRay.DD5.1.x264-NOGRPB")
@@ -117,7 +117,7 @@ class TestAnthelion:
 
     def test_edition_flags_from_tracker(self) -> None:
         upload = prof(f"{T}.Extended.1080p.BluRay.DD5.1.x264-NOGRPA")
-        assert verdict(self.rules, upload, prof(f"{T}.1080p.BluRay.DD5.1.x264-NOGRPB", flags=["Extended"])) is BLOCK
+        assert verdict(self.rules, upload, prof(f"{T}.1080p.BluRay.DD5.1.x264-NOGRPB", flags=["Extended"])) is REVIEW
 
 
 class TestLst:
@@ -407,11 +407,11 @@ class TestReviewFixes:
         hdt_holders = (prof(f"{T}.1080p.BluRay.DD5.1.x264-NOGRPA"), prof(f"{T}.1080p.BluRay.DTS.x264-NOGRPB"))
         assert verdict(HDTorrentsSlotRules(), hdt_upload, *hdt_holders) is ALLOW
 
-    def test_ant_repack_into_filled_slot_still_needs_a_token(self) -> None:
+    def test_ant_repack_into_filled_slot_requires_confirmation(self) -> None:
         decision = AnthelionSlotRules().evaluate(prof(f"{T}.REPACK.2160p.BluRay.DV.x265-NOGRPA"), [prof(f"{T}.2160p.BluRay.DV.x265-NOGRPA")])
         assert decision is not None
-        assert decision.verdict is BLOCK
-        assert "slot override token" in decision.why
+        assert decision.verdict is REVIEW and not decision.trump
+        assert "409" in decision.why and "slot override token" in decision.why
 
     def test_newer_repack_without_codec_in_name_needs_review(self) -> None:
         upload = prof(f"{T}.1080p.AMZN.WEB-DL.DDP5.1.H.264-NOGRPA")
@@ -456,7 +456,7 @@ def test_every_tracker_links_its_rules_page() -> None:
     trackers = set(SLOT_RULES) | set(MUSIC_SLOT_RULES)
     # Local HDBits, PTP and Blutopia rules use operator-supplied guidelines;
     # do not fabricate public rules-page URLs for them.
-    assert trackers - set(RULES_PAGES) == {"TORRENTLEECH", "HDBITS", "PASSTHEPOPCORN", "BLUTOPIA"}
+    assert trackers - set(RULES_PAGES) == {"TORRENTLEECH", "HDBITS", "PASSTHEPOPCORN", "BLUTOPIA", "BEYONDHD"}
     assert set(RULES_PAGES) <= trackers
     assert all(page.url.startswith("https://") for page in RULES_PAGES.values())
     decision = AitherSlotRules().evaluate(prof(f"{T}.1080p.AMZN.WEB-DL.DDP5.1.H.264-NOGRPA"), [])

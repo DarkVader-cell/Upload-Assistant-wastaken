@@ -1,8 +1,12 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
+import bencodepy
 import httpx
+import pytest
 
 from src.meta import Meta
 from src.trackers.GAZELLE.anthelion import Anthelion
@@ -246,6 +250,62 @@ def test_anthelion_retries_request_timeout_status(tmp_path: Path, monkeypatch) -
 
     assert asyncio.run(_tracker(monkeypatch).upload(meta)) is False  # noqa: S101
     assert _Client.posts == 3  # noqa: S101
+
+
+@pytest.mark.parametrize("mode,posts", [("confirm", 2), ("decline", 1), ("unattended", 1), ("expired", 1), ("wrong_target", 1), ("renew", 3), ("timeout", 2)])
+def test_ant_challenge_bound_to_target_and_bytes(tmp_path, monkeypatch, mode, posts):
+    tracker = _tracker(monkeypatch)
+    tracker.tracker_config["max_retries"] = 1
+    fake = _meta(tmp_path)
+    meta = Meta(**{k: v for k, v in vars(fake).items() if k in Meta.__dataclass_fields__})
+    meta.unattended = mode == "unattended"
+    confirm = AsyncMock(return_value=mode != "decline")
+    monkeypatch.setattr("src.trackers.GAZELLE.anthelion.confirm_override", confirm)
+    monkeypatch.setattr("src.trackers.GAZELLE.anthelion.ask", AsyncMock(return_value="Better source"))
+    sent = []
+
+    async def post(_client, **kwargs):
+        sent.append((kwargs["files"], kwargs["data"].copy()))
+        n = len(sent)
+        if n == 1 or (mode == "renew" and n == 2):
+            target = str(40 + n)
+            return httpx.Response(
+                409,
+                json={
+                    "dupe_of": target,
+                    "slot": "1080p Encode",
+                    "dupe_url": "https://anthelion.me/torrents.php?torrentid=" + ("99" if mode == "wrong_target" else target),
+                    "expires": (datetime.now(UTC) + timedelta(hours=-1 if mode == "expired" else 1)).isoformat(),
+                    "trump_key": str(n) * 16,
+                    "key_error": n > 1,
+                },
+            )
+        if mode == "timeout":
+            raise httpx.ReadTimeout("timeout")
+        return httpx.Response(201, json={"status": "success"})
+
+    monkeypatch.setattr(_Client, "post", post)
+    assert asyncio.run(tracker.upload(meta)) is (mode in {"confirm", "renew"})  # noqa: S101
+    assert len(sent) == posts and "trump_key" not in sent[0][1]  # noqa: S101
+    for i, (files, payload) in enumerate(sent[1:], 1):
+        assert files == sent[0][0] and payload == {**sent[0][1], "trump_reason": "Better source", "trump_key": str(i) * 16}  # noqa: S101
+        assert f"torrentid={40 + i}" in confirm.await_args_list[i - 1].args[1]  # noqa: S101
+    assert "1" * 16 not in str(meta.tracker_status)  # noqa: S101
+
+
+def test_corrected_download_matches_submitted_payload(tmp_path):
+    tracker = Anthelion({"TRACKERS": {}})
+    submitted = {b"name": b"movie", b"pieces": b"A" * 20}
+    corrected = {b"info": {**submitted, b"private": 1, b"source": b"ANT"}}
+    url = "https://anthelion.me/download.php"
+    client = AsyncMock()
+    client.get.return_value = httpx.Response(200, request=httpx.Request("GET", url), content=bencodepy.encode(corrected))
+    dest = tmp_path / "test.torrent"
+    asyncio.run(tracker._download_corrected(client, url, bencodepy.encode({b"info": submitted}), dest))
+    assert dest.read_bytes() == client.get.return_value.content  # noqa: S101
+    submitted[b"name"] = b"other"
+    with pytest.raises(ValueError, match="contents"):
+        asyncio.run(tracker._download_corrected(client, url, bencodepy.encode({b"info": submitted}), dest))
 
 
 async def _instant_sleep(_delay: float, result=None):

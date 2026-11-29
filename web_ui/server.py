@@ -3035,6 +3035,7 @@ class BrowseItem(TypedDict, total=False):
     path: str
     type: Literal["folder", "file"]
     children: list[BrowseItem] | None
+    uploaded: bool  # This exact path has at least one successful upload in local history.
     subtitle: str  # Optional hint  (eg, when parent path when names collide)
     mtime: float
     size: int
@@ -7020,6 +7021,19 @@ def api_tokens():
     return None
 
 
+def _mark_uploaded_items(items: list[BrowseItem]) -> None:
+    from src.upload_history import uploaded_paths
+
+    try:
+        done = uploaded_paths((item['path'] for item in items), STATE_DIR)
+    except (OSError, sqlite3.Error):
+        # History is optional; a missing/unavailable database must not prevent browsing.
+        return
+    for item in items:
+        if item['path'] in done:
+            item['uploaded'] = True
+
+
 @app.route("/api/browse")
 @limiter.limit("600 per minute", key_func=_rate_limit_key_func, override_defaults=True)
 def browse_path():
@@ -7145,6 +7159,8 @@ def browse_path():
             if not _verify_csrf_header() or not _verify_same_origin():
                 return jsonify({"success": False, "error": "CSRF/Origin validation failed"}), 403
 
+        if file_filter != 'desc':
+            _mark_uploaded_items(items)
         return jsonify({"items": items, "success": True, "path": path, "count": len(items)})
 
     except Exception as e:
@@ -7344,6 +7360,8 @@ def browse_search():
         # Sort the selected folders/files alphabetically within each group.
         items.sort(key=lambda x: (0 if x.get("type") == "folder" else 1, (x.get("name") or "").lower()))
 
+        if file_filter != 'desc':
+            _mark_uploaded_items(items)
         return jsonify({"success": True, "items": items, "query": query, "count": len(items), "truncated": len(items) >= max_results})
 
     except Exception as e:

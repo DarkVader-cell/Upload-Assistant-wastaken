@@ -13,7 +13,6 @@ from src.cogs.redaction import Redaction
 from src.console import logger
 from src.description_review import get_base_description
 from src.get_name import is_redundant_aka
-from src.manual_input import confirm_override
 from src.meta import Meta
 from src.rehostimages import ImageHostPolicy, RehostImagesManager
 from src.tracker_images import get_tracker_image_collection
@@ -493,7 +492,8 @@ class BEYONDHD:
                 "x265 encodes are only allowed from a UHD source (anime/cartoons at moderator discretion)",
             ),
             (
-                meta.type in ("WEBDL", "WEBRIP") and bool(meta.hdr) and meta.resolution != "2160p",
+                meta.type in ("WEBDL", "WEBRIP") and bool(meta.hdr) and meta.resolution != "2160p"
+                and (meta.category not in {"MOVIE", "TV"} or self.config.get('DEFAULT', {}).get('slot_rules', True) is False),
                 "HDR/DV WEB releases below 2160p are only allowed if those formats are not available at 2160p",
             ),
             (meta.sd == 1, "SD is only allowed if there is no retail HD/UHD source available"),
@@ -518,8 +518,14 @@ class BEYONDHD:
         else:
             type_id = await self.get_type(meta)
         data: dict[str, Any] = {"action": "search", "types": type_id, "categories": category}
-        if meta.tmdb:
-            data["tmdb_id"] = f"{tmdb_id_type}/{meta.tmdb}"
+        if not meta.tmdb or str(meta.tmdb) == '0':
+            raise ValueError('BeyondHD duplicate search requires a title-specific TMDB ID')
+        data["tmdb_id"] = f"{tmdb_id_type}/{meta.tmdb}"
+        # A covering pack or higher-resolution HDR WEB need not share the API type.
+        episode = meta.category == "TV" and meta.episode and not meta.tv_pack
+        lower_hdr_web = meta.type in {"WEBDL", "WEBRIP"} and meta.hdr and meta.resolution != "2160p"
+        if (episode or lower_hdr_web) and self.config.get("DEFAULT", {}).get("slot_rules", True) is not False:
+            data.pop("types")
         if meta.sd == 1:
             data["categories"] = None
             data["types"] = None
@@ -537,13 +543,19 @@ class BEYONDHD:
             if response_data.get("status_code") != 1:
                 raise RuntimeError(f"BEYONDHD API Error: {response_data.get('message', 'Unknown Error')}")
 
-            results = cast(list[dict[str, Any]], response_data.get("results", []))
+            results = response_data.get("results")
+            if not isinstance(results, list):
+                raise ValueError('BeyondHD search response lacks a results list')
+            meta['BEYONDHD_search_incomplete'] = (int(response_data.get('total_pages') or 1) > 1
+                                                  or int(response_data.get('total_results') or 0) > len(results))
             for each in results:
                 # Extract HDR flags from BEYONDHD data
                 flags: list[str] = []
-                if each.get("dv") == 1:
+                if self._is_true(each.get("dv")):
                     flags.append("DV")
-                if each.get("hdr10") == 1 or each.get("hdr10+") == 1:
+                if self._is_true(each.get("hdr10+")):
+                    flags.append("HDR10+")
+                elif self._is_true(each.get("hdr10")):
                     flags.append("HDR")
 
                 result: dict[str, Any] = {
@@ -551,6 +563,8 @@ class BEYONDHD:
                     "link": each["url"],
                     "size": each["size"],
                     "flags": flags,
+                    "internal": self._is_true(each.get("internal")),
+                    "source": each.get("source"),
                 }
                 if rss_key:
                     result["download"] = each.get("download_url", None)

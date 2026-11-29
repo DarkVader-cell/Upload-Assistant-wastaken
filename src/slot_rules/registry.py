@@ -13,10 +13,11 @@ from src.region import get_service
 from src.slot_rules.base import SlotRules, describe_releases
 from src.slot_rules.links import linked_entry
 from src.slot_rules.models import SlotDecision, Verdict
-from src.slot_rules.profile import DISC, ReleaseProfile, group_from_name, profile_from_entry, profile_from_meta
+from src.slot_rules.profile import DISC, RECOGNIZED_CUTS, ReleaseProfile, has_unrecognized_cut_claim, group_from_name, profile_from_entry, profile_from_meta
 from src.slot_rules.trackers.aither import AitherSlotRules
 from src.slot_rules.trackers.anthelion import AnthelionSlotRules
 from src.slot_rules.trackers.avistaz import AvistaZSlotRules, CinemaZSlotRules, PrivateHDSlotRules
+from src.slot_rules.trackers.beyondhd import BeyondHDSlotRules
 from src.slot_rules.trackers.blutopia import BlutopiaSlotRules
 from src.slot_rules.trackers.brazilian import CapybaraBRSlotRules, SamaritanoSlotRules
 from src.slot_rules.trackers.cathoderaytube import CathodeRayTubeSlotRules
@@ -37,6 +38,7 @@ SLOT_RULES: dict[str, type[SlotRules]] = {
         AitherSlotRules,
         AnthelionSlotRules,
         AvistaZSlotRules,
+        BeyondHDSlotRules,
         BlutopiaSlotRules,
         CapybaraBRSlotRules,
         CathodeRayTubeSlotRules,
@@ -164,6 +166,13 @@ async def evaluate_slots(dupes: Sequence[DupeInput], meta: Meta, tracker: str, c
             existing.append(profile_from_entry(entry, provider=provider, exact=exact))
 
         rules = rules_cls(meta)
+        if tracker == 'BEYONDHD' and season_packs:
+            matching = [p for p in season_packs if p.edition & RECOGNIZED_CUTS == upload.edition & RECOGNIZED_CUTS and not has_unrecognized_cut_claim(p.name) and not has_unrecognized_cut_claim(upload.name)]
+            if matching:
+                covered = rules.decision(Verdict.BLOCK, '5.3.3: a season pack already covers this episode', matching)
+                covered.constraint_violation = True
+                return covered
+            season_packs = [p for p in season_packs if has_unrecognized_cut_claim(p.name) or has_unrecognized_cut_claim(upload.name)]
         # Shared diagnostics need the exact normalized incoming profile even
         # when a provider-specific rule returns early (content gate, exact
         # duplicate, or an unknown-occupancy review).
@@ -194,16 +203,18 @@ async def evaluate_slots(dupes: Sequence[DupeInput], meta: Meta, tracker: str, c
                 decision.protected_ids.extend(str(p.entry['id']) for p in season_packs if p.internal and p.entry.get('id'))
             if tracker in {"AITHER", "HDBITS", "LST", "BLUTOPIA"} and prior is not None and prior.verdict is Verdict.REVIEW:
                 decision.notes.extend([prior.reason, *([prior.why] if prior.why else []), *prior.notes])
+        if tracker == 'BEYONDHD' and decision is not None and decision.verdict is Verdict.REVIEW:
+            decision.requires_evidence = True
         if meta.debug:
             logger.debug(f"[slot rules] {tracker}: upload={upload}")
             logger.debug(f"[slot rules] {tracker}: decision={decision}")
         return decision
     except Exception as e:
-        if tracker in {"PASSTHEPOPCORN", "AITHER", "HDBITS", "LST", "BLUTOPIA"}:
+        if tracker in {"PASSTHEPOPCORN", "AITHER", "BEYONDHD", "HDBITS", "LST", "BLUTOPIA"}:
             logger.warning(f"{tracker}: slot evaluation failed; manual review is required.", extra={"markup": False})
             label = "PTP" if tracker == "PASSTHEPOPCORN" else tracker
             decision = rules_cls(meta).decision(Verdict.REVIEW, f"{label} slot evaluation failed; do not assume the slot is free")
-            decision.requires_evidence = tracker in {"AITHER", "HDBITS", "LST", "BLUTOPIA"}
+            decision.requires_evidence = tracker in {"AITHER", "BEYONDHD", "HDBITS", "LST", "BLUTOPIA"}
             return decision
         # Other trackers retain their existing basic-check fallback.
         logger.warning(f"{tracker}: slot rules could not be evaluated ({e}); using the basic dupe check.", extra={"markup": False})

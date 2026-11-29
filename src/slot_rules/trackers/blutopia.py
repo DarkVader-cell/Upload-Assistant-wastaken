@@ -35,11 +35,7 @@ DERIVED_DV_ALERT = (
     "This release contains a Derived Dolby Vision layer. The WEB Dolby Vision layer was injected using dovi_tool. Mismatches between Blu-ray and WEB stream masters may occur."
 )
 CUTS = frozenset({"directors", "extended", "uncut", "unrated", "final_cut", "open_matte"})
-REMINDERS = (
-    "Verify original primary audio/allowed English dub, English subtitles (embedded or manager), flags/tags and source mixes/commentaries/scores; SHOULD is MUST for personal releases. Recommended improvements must retain every existing quality, including named chapters.",
-    "Verify uniform original filenames, single-file/multiple-file layout, no extraneous payload files/PII/advertising/templates, English description. Seed ≥7 days OR 5 active seeders. If slow (<100Mbps) or unconnectable, wait 24h OR 2 seeders before another upload. Exceptions require helpdesk approval.",
-    "REPACK/PROPER/RERip/RE-ISSUE replaces its verified original only. Dead-equivalent eligibility needs unanswered reseed ≥1 week plus last seed >1 month, OR last seed >2 months with equal/better quality; seed count alone proves neither.",
-)
+DEAD_EQUIVALENT = "Dead-equivalent eligibility needs unanswered reseed ≥1 week plus last seed >1 month, OR last seed >2 months with equal/better quality; seed count alone proves neither."
 
 
 def track_family(t):
@@ -61,7 +57,7 @@ class BlutopiaSlotRules(SlotRules):
                 f"Incoming: {candidate.resolution or 'unknown resolution'} · {candidate.kind or 'unknown format'} · {candidate.codec or 'unknown codec'} · {candidate.hdr_label}."
             )
         if any(p.entry.get("seeders") == 0 for p in conflicts):
-            details.append(REMINDERS[2])
+            details.append(DEAD_EQUIVALENT)
         result = super().decision(verdict, reason, conflicts, details, slot=slot, why=why)
         result.requires_evidence = verdict is Verdict.REVIEW
         if verdict is Verdict.REVIEW:
@@ -233,9 +229,11 @@ class BlutopiaSlotRules(SlotRules):
                 if not families_native:
                     pending.append("Verify lossless primary/native main audio for 2160p x265; playback-default dub/compatibility is not main-audio identity")
             pending.append(
-                "Verify high-standard untouched-source encode with source/encode comparisons, x264/x265 metadata, CRF/multipass, crop and bitrate. 1080p Quality/Compromise audio tiers, official encoders, bit-depth/dither, commentary and compatibility bitrates require actual evidence; size is not transparency"
+                "Verify the untouched encode source with source/encode comparisons, x264/x265 settings, CRF/multipass, crop and bitrate"
             )
-            if not animated and not live:
+            if p.resolution == "1080p":
+                pending.append("Verify the applicable 1080p Quality/Compromise audio tier")
+            if not animated and not live and p.is_sdr and p.codec == H265:
                 pending.append("Confirm animation/anime versus live-action; SDR live-action must use x264")
         if p.hybrid:
             pending.append(
@@ -391,7 +389,7 @@ class BlutopiaSlotRules(SlotRules):
             limit = 2 if upload.resolution == "1080p" else 1
             return self.decision(
                 Verdict.REVIEW,
-                f"Encodes require meaningful benefits/comparisons; ordinary limits are 1x720p, 2x1080p, 1x2160p ({len(holders)}/{limit} listed here)",
+                f"{upload.resolution} encodes require meaningful benefits/comparisons ({len(holders)}/{limit} listed here)",
                 holders,
                 why=" ".join(pending),
             )
@@ -418,7 +416,7 @@ class BlutopiaSlotRules(SlotRules):
                 self._related.append(
                     (rips, "Potential same-source WEBRip. Verify source identity/resolution and any visual-improvement coexistence exception before claiming a replacement.")
                 )
-        if upload.kind == REMUX:
+        if upload.kind == REMUX and holders and upload.hdr and "DV" in upload.hdr:
             pending.append(
                 "Verify source/master and audio/asset completeness. P7 MEL cannot trump Blu-ray-sourced P8.1; FEL beats MEL only with same/better HDR10 base. Disc HDR10+/DV is SHOULD; profiles/source/grade/master differences require evidence, never numeric ranking"
             )
@@ -444,5 +442,4 @@ class BlutopiaSlotRules(SlotRules):
         return self.decision(
             Verdict.ALLOW,
             "No competing listed release occupies this provider/format/cut/resolution combination",
-            notes=["Verify source authenticity, seeding commitments and actual upload requirements; metadata is not certification."],
         )

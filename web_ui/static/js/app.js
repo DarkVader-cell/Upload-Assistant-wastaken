@@ -1393,6 +1393,13 @@ const RunGuiDebugBadge = ({ options }) => {
 };
 const WebUiIcon = LucideIcon;
 
+const UploadedBadge = () => (
+  <span className="shrink-0 text-emerald-600 dark:text-emerald-400" role="img"
+    aria-label="Previously uploaded" title="Upload history: at least one successful upload for this path">
+    ✓
+  </span>
+);
+
 const FolderIcon = () => (
   <WebUiIcon name="file-structure" className="w-4 h-4" />
 );
@@ -7089,6 +7096,7 @@ function AudionutsUAGUI() {
               >
                 {item.type === "folder" ? <FolderIcon /> : <FileIcon />}
               </span>
+              {item.uploaded && <UploadedBadge />}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span
                   className={`text-sm font-medium ${isDarkMode ? "text-gray-200" : "text-gray-700"} truncate`}
@@ -7259,6 +7267,7 @@ function AudionutsUAGUI() {
                   </span>
                 )}
               </span>
+              {item.uploaded && <UploadedBadge />}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span
                   className={`text-sm font-medium ${isDarkMode ? "text-gray-200" : "text-gray-700"} truncate`}

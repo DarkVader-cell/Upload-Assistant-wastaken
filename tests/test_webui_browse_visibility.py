@@ -3,23 +3,41 @@ import ctypes
 import stat
 import subprocess
 import sys
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import web_ui.server as server
+from src import app_db
 
 
 @pytest.fixture
 def browser(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, 'STATE_DIR', tmp_path / 'state')
     monkeypatch.setattr(server, "_get_browse_roots", lambda: [str(tmp_path)])
     monkeypatch.setattr(server, "_is_authenticated", lambda: True)
     monkeypatch.setattr(server, "_verify_csrf_header", lambda: True)
     monkeypatch.setattr(server, "_verify_same_origin", lambda: True)
     monkeypatch.setattr(server.limiter, "enabled", False)
     return server.app.test_client()
+
+
+def test_browser_marks_exact_file_or_folder_after_any_success(browser, tmp_path):
+    folder = tmp_path / 'Film Pack'
+    folder.mkdir()
+    paths = [tmp_path / 'Film.mkv', tmp_path / 'Film failed.mkv', folder / 'Film.mkv']
+    for path in paths:
+        path.touch()
+    with closing(app_db.connect(app_db.database_path(server.STATE_DIR))) as db, db:
+        for path, statuses in [(folder, ['success']), (paths[0], ['failed', 'success']), (paths[0], ['failed']), (paths[1], ['dupe'])]:
+            item = db.execute("INSERT INTO history_items(started_at, finished_at, path, name, outcome) VALUES ('', '', ?, ?, 'error')", (str(path), path.name)).lastrowid
+            db.executemany('INSERT INTO history_trackers(item_id, tracker, status) VALUES (?, ?, ?)', [(item, str(i), status) for i, status in enumerate(statuses)])
+    for url, params in [('/api/browse', {'path': str(tmp_path)}), ('/api/browse_search', {'q': 'Film'})]:
+        response = browser.get(url, query_string=params)
+        assert response.status_code == 200
+        assert {item['path'] for item in response.json['items'] if item.get('uploaded')} == {str(folder), str(paths[0])}
 
 
 def _set_mock_attributes(monkeypatch, attributes):

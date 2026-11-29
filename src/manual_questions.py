@@ -50,6 +50,7 @@ QUESTION_KEYS: dict[str, KeyInfo] = {
     "amigosshare.resolution": KeyInfo("Quality option name, e.g. WEB-DL"),
     "amigosshare.video_codec": KeyInfo("Video codec option name, e.g. H265"),
     "anthelion.safe_screens": KeyInfo("Whether the screenshots of adult content are safe (yes/no)"),
+    "anthelion.trump_reason": KeyInfo("Optional reason for a separately confirmed ANT trump"),
     "anthelion.tag": KeyInfo("Tag (genre) from the approved list"),
     "anthelion.type": KeyInfo("Release type", ("Feature Film", "Short Film")),
     "avistaz.audio_languages": KeyInfo("Languages of the audio tracks, comma-separated"),
