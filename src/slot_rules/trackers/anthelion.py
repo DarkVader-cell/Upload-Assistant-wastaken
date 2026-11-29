@@ -85,7 +85,7 @@ class AnthelionSlotRules(SlotRules):
                     why="ANT prefers encodes: once a tier has an encode with the same dynamic range, new WEB releases are refused. Staff can give a slot override token.",
                 )
 
-        def trump(new: ReleaseProfile, old: ReleaseProfile) -> tuple[Verdict, str]:
+        def trump(_new: ReleaseProfile, _old: ReleaseProfile) -> tuple[Verdict, str]:
             return Verdict.REVIEW, ("Verify this is a quality upgrade, not a duplicate. Guru+ can confirm the API's 409 challenge; "
                                     "otherwise a slot override token is required. The same main media filename still requires a token.")
 

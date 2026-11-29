@@ -13,7 +13,7 @@ from src.region import get_service
 from src.slot_rules.base import SlotRules, describe_releases
 from src.slot_rules.links import linked_entry
 from src.slot_rules.models import SlotDecision, Verdict
-from src.slot_rules.profile import DISC, RECOGNIZED_CUTS, ReleaseProfile, has_unrecognized_cut_claim, group_from_name, profile_from_entry, profile_from_meta
+from src.slot_rules.profile import DISC, RECOGNIZED_CUTS, ReleaseProfile, group_from_name, has_unrecognized_cut_claim, profile_from_entry, profile_from_meta
 from src.slot_rules.trackers.aither import AitherSlotRules
 from src.slot_rules.trackers.anthelion import AnthelionSlotRules
 from src.slot_rules.trackers.avistaz import AvistaZSlotRules, CinemaZSlotRules, PrivateHDSlotRules

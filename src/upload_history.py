@@ -1012,7 +1012,7 @@ def uploaded_paths(paths: Iterable[str], state_dir: str | Path | None = None) ->
         return set()
     matches: set[str] = set()
     with closing(connect_app_db(path)) as db:
-        for batch in batched(candidates, 500):
+        for batch in batched(candidates, 500, strict=False):
             placeholders = ','.join('?' for _ in batch)
             rows = db.execute(
                 f"SELECT DISTINCT i.path FROM history_items i WHERE i.path IN ({placeholders}) AND i.site_check = 0 "  # noqa: S608
