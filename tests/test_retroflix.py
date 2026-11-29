@@ -1,3 +1,5 @@
+# ruff: noqa: S101, S106
+
 import asyncio
 import json
 from pathlib import Path

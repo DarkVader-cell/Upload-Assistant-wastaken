@@ -127,7 +127,7 @@ def _configured_tracker() -> PassThePopcorn:
     tracker = object.__new__(PassThePopcorn)
     tracker.api_user = "user"
     tracker.username = "name"
-    tracker.password = "secret"
+    tracker.password = "secret"  # noqa: S105 - synthetic fixture
     tracker.announce_url = "https://please.passthepopcorn.me/example/announce"
     return tracker
 

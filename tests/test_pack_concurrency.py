@@ -3,6 +3,7 @@
 import asyncio
 import tarfile
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -31,7 +32,7 @@ def _pack_meta(tmp_path, **overrides):
 
 
 class _FakeTracker:
-    events: list[tuple[str, str]] = []
+    events: ClassVar[list[tuple[str, str]]] = []
 
     def __init__(self, config):
         self.config = config

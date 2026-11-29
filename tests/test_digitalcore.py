@@ -1,3 +1,4 @@
+
 # ruff: noqa: S101
 
 import asyncio
@@ -105,6 +106,6 @@ def test_force_rehost_images_uses_digitalcore_sharex_without_changing_global_hos
 
     tracker = DigitalCore(config)
 
-    assert tracker.image_host_policy.approved_image_hosts == ("sharex",)  # noqa: S101
-    assert tracker.rehost_images_manager.default_config["img_host_1"] == "sharex"  # noqa: S101
-    assert config["DEFAULT"]["img_host_1"] == "ptscreens"  # noqa: S101
+    assert tracker.image_host_policy.approved_image_hosts == ("sharex",)
+    assert tracker.rehost_images_manager.default_config["img_host_1"] == "sharex"
+    assert config["DEFAULT"]["img_host_1"] == "ptscreens"
