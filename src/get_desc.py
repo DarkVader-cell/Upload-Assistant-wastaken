@@ -2207,8 +2207,12 @@ class DescriptionBuilder:
         except Exception:
             screenheader = None
 
-        # Check for saved pack_image_links.json file
-        pack_images_data = await self._check_saved_pack_image_links(meta, approved_image_hosts)
+        # Series files use the main screenshot set only, even if a tracker or
+        # tag enables multiScreens. Keep the separate disc/playlist layouts.
+        if meta.category == "TV" and not meta.discs:
+            multi_screens = 0
+
+        pack_images_data = await self._check_saved_pack_image_links(meta, approved_image_hosts) if multi_screens or meta.discs else {}
 
         char_limit = self._get_int_config("charLimit", 14000)
         file_limit = self._get_int_config("fileLimit", 5)

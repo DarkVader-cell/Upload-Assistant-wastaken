@@ -75,8 +75,10 @@ def test_auto_upload_assistant_signature_is_not_rendered(pack):
 
 @pytest.mark.parametrize("hide_header", [True, False])
 def test_first_file_has_filename_and_respects_lone_header_setting(pack, hide_header):
-    pack[0].config["DEFAULT"]["hide_screenshot_header_if_only_section"] = hide_header
-    result = _render(*pack)
+    builder, meta = pack
+    builder.config["DEFAULT"]["hide_screenshot_header_if_only_section"] = hide_header
+    meta.category = "MOVIE"
+    result = _render(builder, meta)
 
     assert result.count("Show.S01E01") == 1
     assert result.count(HEADER) == (0 if hide_header else 1)
@@ -87,6 +89,7 @@ def test_first_file_has_filename_and_respects_lone_header_setting(pack, hide_hea
 def test_later_file_keeps_mediainfo_screenshots_and_spoilers(pack):
     builder, meta = pack
     builder.config["DEFAULT"]["processLimit"] = 2
+    meta.category = "MOVIE"
 
     result = _render(builder, meta)
 
@@ -110,7 +113,7 @@ def test_zero_multi_screens_keeps_only_main_screenshots(pack):
 
 def test_pack_mediainfo_lists_later_files_without_their_screenshots(pack):
     builder, meta = pack
-    builder.config["DEFAULT"].update(multiScreens=0, processLimit=2, pack_mediainfo=True)
+    builder.config["DEFAULT"].update(multiScreens=2, processLimit=2, pack_mediainfo=True)
 
     result = _render(builder, meta)
 
@@ -136,6 +139,7 @@ def test_pack_mediainfo_tracker_override_and_sorted_filelist(pack):
 def test_tracker_override_replaces_main_screenshots_and_keeps_pack_layout(pack):
     builder, meta = pack
     builder.config["DEFAULT"]["processLimit"] = 2
+    meta.category = "MOVIE"
     meta.tracker_image_collections = {"TEST": {"screenshots": [_image("override")]}}
 
     result = _render(builder, meta)
@@ -147,6 +151,28 @@ def test_tracker_override_replaces_main_screenshots_and_keeps_pack_layout(pack):
     assert _image("second")["raw_url"] in result
 
 
+@pytest.mark.parametrize("cached", [True, False])
+def test_series_pack_ignores_positive_tracker_multiscreens(pack, monkeypatch, cached):
+    builder, meta = pack
+    builder.config["DEFAULT"].update(multiScreens=2, processLimit=2)
+    builder.tracker_config["multiScreens"] = 3
+    if not cached:
+        del meta["new_images_file_1"]
+
+    async def unexpected(*_args, **_kwargs):
+        pytest.fail("Series packs must not load, capture, or upload per-episode screenshots")
+
+    monkeypatch.setattr(builder, "_check_saved_pack_image_links", unexpected)
+    monkeypatch.setattr(builder.takescreens_manager, "screenshots", unexpected)
+    monkeypatch.setattr(builder.uploadscreens_manager, "upload_screens", unexpected)
+    result = _render(builder, meta)
+
+    assert _image("first")["raw_url"] in result
+    assert _image("second")["raw_url"] not in result
+    assert "[spoiler=Other files]" not in result
+    assert "Show.S01E02" not in result
+
+
 def test_pack_capture_does_not_run_global_cleanup(tmp_path, monkeypatch):
     (tmp_path / "tmp" / "pack").mkdir(parents=True)
     builder = DescriptionBuilder(
@@ -156,8 +182,8 @@ def test_pack_capture_does_not_run_global_cleanup(tmp_path, monkeypatch):
     meta = Meta(
         base_dir=str(tmp_path),
         uuid="pack",
-        category="TV",
-        filelist=["Show.S01E01.mkv", "Show.S01E02.mkv"],
+        category="MOVIE",
+        filelist=["Movie.Part1.mkv", "Movie.Part2.mkv"],
         screens=1,
         image_list=[_image("first")],
         skip_imghost_upload=True,
@@ -186,8 +212,8 @@ def pipelined_pack(tmp_path, monkeypatch):
     meta = Meta(
         base_dir=str(tmp_path),
         uuid="pack",
-        category="TV",
-        filelist=["Show.S01E01.mkv", "Show.S01E02.mkv", "Show.S01E03.mkv"],
+        category="MOVIE",
+        filelist=["Movie.Part1.mkv", "Movie.Part2.mkv", "Movie.Part3.mkv"],
         screens=1,
         image_list=[_image("first")],
     )

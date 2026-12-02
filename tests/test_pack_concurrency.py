@@ -227,7 +227,7 @@ def test_manual_archive_leaves_out_torrents_with_tracker_credentials(tmp_path):
 
 
 def test_concurrent_trackers_create_each_pack_file_image_once(tmp_path, monkeypatch):
-    meta = _pack_meta(tmp_path)
+    meta = _pack_meta(tmp_path, category="MOVIE", tv_pack=False, filelist=["Movie.Part1.mkv", "Movie.Part2.mkv", "Movie.Part3.mkv"])
     config = {"DEFAULT": {"multiScreens": 1, "processLimit": 3, "fileLimit": 3}, "TRACKERS": {"ALPHA": {}, "BETA": {}}}
     builders = [DescriptionBuilder("ALPHA", config), DescriptionBuilder("BETA", config)]
     captured = {}
