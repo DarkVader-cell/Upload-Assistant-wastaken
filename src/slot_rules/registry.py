@@ -22,6 +22,7 @@ from src.slot_rules.trackers.bjshare import BjShareSlotRules
 from src.slot_rules.trackers.blutopia import BlutopiaSlotRules
 from src.slot_rules.trackers.brazilian import CapybaraBRSlotRules, SamaritanoSlotRules
 from src.slot_rules.trackers.cathoderaytube import CathodeRayTubeSlotRules
+from src.slot_rules.trackers.desitorrents import DesiTorrentsSlotRules
 from src.slot_rules.trackers.greatposterwall import GreatPosterWallSlotRules
 from src.slot_rules.trackers.hdbits import HDBitsSlotRules
 from src.slot_rules.trackers.hdtorrents import HDTorrentsSlotRules
@@ -45,6 +46,7 @@ SLOT_RULES: dict[str, type[SlotRules]] = {
         CapybaraBRSlotRules,
         CathodeRayTubeSlotRules,
         CinemaZSlotRules,
+        DesiTorrentsSlotRules,
         DreadVaultSlotRules,
         GreatPosterWallSlotRules,
         HDBitsSlotRules,

@@ -15,6 +15,7 @@ from src.slot_rules.trackers.avistaz import AvistaZSlotRules, CinemaZSlotRules, 
 from src.slot_rules.trackers.bjshare import BjShareSlotRules
 from src.slot_rules.trackers.brazilian import CapybaraBRSlotRules, SamaritanoSlotRules
 from src.slot_rules.trackers.cathoderaytube import CathodeRayTubeSlotRules
+from src.slot_rules.trackers.desitorrents import DesiTorrentsSlotRules
 from src.slot_rules.trackers.greatposterwall import EMPTY_SLOTS_KEY, GreatPosterWallSlotRules
 from src.slot_rules.trackers.hdtorrents import HDTorrentsSlotRules
 from src.slot_rules.trackers.lst import LstSlotRules
@@ -61,6 +62,34 @@ class TestGeneric:
     def test_newer_repack_blocks_original(self) -> None:
         upload = prof(f"{T}.1080p.AMZN.WEB-DL.DDP5.1.H.264-NOGRPA")
         assert verdict(DreadVaultSlotRules(), upload, prof(f"{T}.REPACK.1080p.AMZN.WEB-DL.DDP5.1.H.264-NOGRPA")) is BLOCK
+
+
+class TestDesiTorrents:
+    rules = DesiTorrentsSlotRules()
+
+    def test_webdl_and_webrip_have_separate_slots(self) -> None:
+        upload = prof(f"{T}.1080p.WEB-DL.H.264")
+        existing = prof(f"{T}.1080p.WEBRip.H.264")
+        assert verdict(self.rules, upload, existing) is ALLOW
+
+    def test_web_original_and_multi_audio_can_coexist(self) -> None:
+        upload = prof(f"{T}.1080p.WEB-DL.Multi.Audio.H.264", audio_languages=("Hindi", "English"))
+        existing = prof(f"{T}.1080p.WEB-DL.H.264", audio_languages=("Hindi",))
+        assert verdict(self.rules, upload, existing) is ALLOW
+
+    def test_uhd_encode_requires_lossless_audio(self) -> None:
+        upload = prof(f"{T}.2160p.BluRay.x265", audio_lossless=False)
+        assert verdict(self.rules, upload) is REVIEW
+
+    def test_1080p_x264_has_two_places(self) -> None:
+        upload = prof(f"{T}.1080p.BluRay.x264", group="NEW")
+        existing = prof(f"{T}.1080p.BluRay.x264", group="OLD")
+        assert verdict(self.rules, upload, existing) is ALLOW
+
+    def test_internal_1080p_x264_is_protected(self) -> None:
+        upload = prof(f"{T}.1080p.BluRay.x264", group="NEW")
+        existing = prof(f"{T}.1080p.BluRay.x264", group="OLD", internal=True)
+        assert verdict(self.rules, upload, existing) is BLOCK
 
 
 class TestAither:
@@ -457,7 +486,7 @@ def test_every_tracker_links_its_rules_page() -> None:
     trackers = set(SLOT_RULES) | set(MUSIC_SLOT_RULES)
     # Local HDBits, PTP and Blutopia rules use operator-supplied guidelines;
     # do not fabricate public rules-page URLs for them.
-    assert trackers - set(RULES_PAGES) == {"TORRENTLEECH", "HDBITS", "PASSTHEPOPCORN", "BLUTOPIA", "BEYONDHD"}
+    assert trackers - set(RULES_PAGES) == {"TORRENTLEECH", "HDBITS", "PASSTHEPOPCORN", "BLUTOPIA", "BEYONDHD", "DESITORRENTS"}
     assert set(RULES_PAGES) <= trackers
     assert all(page.url.startswith("https://") for page in RULES_PAGES.values())
     decision = AitherSlotRules().evaluate(prof(f"{T}.1080p.AMZN.WEB-DL.DDP5.1.H.264-NOGRPA"), [])
