@@ -65,6 +65,8 @@ _ANT_FLAG_EDITIONS = {
     "imax": "imax",
     "criterion": "criterion",
     "4kremaster": "4kremaster",
+    # BJ-Share lists Open Matte as a tag beside the release.
+    "openmatte": "open_matte",
 }
 
 # These are the cut claims for which the supplied tracker rules define a
