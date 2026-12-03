@@ -170,6 +170,19 @@ class Anthelion:
 
         return ""
 
+    @staticmethod
+    def get_disc_country(meta: Meta) -> str:
+        """The Blu-ray full disk's country as a release-name code, or "" when it names none."""
+        if meta.is_disc != "BDMV":
+            return ""
+        region = str(meta.region or "").strip().upper()
+        if region in ("ENG", "SCO", "WAL", "NIR"):
+            return "GBR"
+        # EUR and CEE are regions, not countries, so the site can't read them as one
+        if region in ("EUR", "CEE"):
+            return ""
+        return region
+
     async def get_tags(self, meta: Meta) -> list[str] | str:
         meta.ant_user_tags = False
         no_tags = False
@@ -288,6 +301,9 @@ class Anthelion:
         data: dict[str, Any] = {"type": await self.get_type(meta), "action": "upload", "tmdbid": meta.tmdb, "flags[]": await self.get_flags(meta)}
         if meta.is_disc == "BDMV":
             data["audioformat"] = await self.get_audio(meta)
+        disc_country = self.get_disc_country(meta)
+        if disc_country:
+            data["disc_country"] = disc_country
         if meta.scene:
             data["scene"] = 1
         release_group = await self.get_release_group(meta)
@@ -301,6 +317,7 @@ class Anthelion:
             "tmdbid": payload_preview.number("TMDB ID"),
             "flags[]": payload_preview.readonly("Flags"),
             "audioformat": payload_preview.text("Audio format"),
+            "disc_country": payload_preview.text("Disc country"),
             "scene": payload_preview.flag("Scene", on=1, off=None),
             "releasegroup": payload_preview.text("Release group"),
             "anonymous": payload_preview.flag("Anonymous", on=1, off=None),
@@ -402,6 +419,9 @@ class Anthelion:
             data.update({"bdinfo": bdinfo_output})
             # audioformat is only needed when there is no MediaInfo; a value that differs from MediaInfo refuses the upload
             data.update({"audioformat": await self.get_audio(meta)})
+            disc_country = self.get_disc_country(meta)
+            if disc_country:
+                data.update({"disc_country": disc_country})
         else:
             mi_path = f"{meta.base_dir}{'/' + 'tmp' + '/'}{meta.uuid}/MEDIAINFO_CLEANPATH.txt"
             async with aiofiles.open(mi_path, encoding="utf-8") as f:
