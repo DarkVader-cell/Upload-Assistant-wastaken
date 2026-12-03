@@ -55,6 +55,9 @@ function setup() {
     setShowExecutionPreview: () => {},
     setExecutionPreview: () => {},
     API_BASE: "/api",
+    // Mirrors src/webui_paths.py MAX_UPLOAD_PATHS, which the page injects.
+    MAX_UPLOAD_PATHS: 1000,
+    selectionAnchorRef: { current: "" },
     setSelectedPath: (value) => {
       context.selectedPath = value;
     },
@@ -73,6 +76,8 @@ function setup() {
       context.isExecuting = value;
     },
     setSessionId: () => {},
+    setIsTerminalView: () => {},
+    resetRunGui: () => {},
   });
   context.tabRuntimeRef = {
     current: new Map([
