@@ -366,11 +366,13 @@ class TrackerStatusManager:
                         # Slot rules need the unfiltered results; the basic filter drops releases they compare against.
                         slot_decision = await evaluate_slots(dupes, local_meta, tracker_name, self.config)
                         dupes = cast(list[Any], await dupe_checker.filter_dupes(dupes, local_meta, tracker_name))
+                        # --force-upload bypasses slot-rule policy, but retains ordinary duplicate checks.
+                        decision_for_dupe_check = None if local_meta.force_upload else slot_decision
 
                         # Run dupe check first so it can modify local_meta (e.g., set cross-seed values)
-                        is_dupe, local_meta = await helper.dupe_check(dupes, local_meta, tracker_name, slot_decision)
+                        is_dupe, local_meta = await helper.dupe_check(dupes, local_meta, tracker_name, decision_for_dupe_check)
                         if is_dupe:
-                            if slot_decision is not None:
+                            if slot_decision is not None and not local_meta.force_upload:
                                 explanation = slot_decision.reason
                                 if slot_decision.why and slot_decision.why != explanation:
                                     explanation += " Why: " + slot_decision.why
@@ -379,7 +381,7 @@ class TrackerStatusManager:
                                     local_tracker_status["status_message"] = f"{tracker_name} unattended upload skipped by slot check: {explanation}"
                                 else:
                                     local_tracker_status["status_message"] = f"{tracker_name} slot check: {explanation}"
-                            policy_rejection = slot_decision is not None and (
+                            policy_rejection = slot_decision is not None and not local_meta.force_upload and (
                                 (tracker_name == "PASSTHEPOPCORN" and slot_decision.verdict in {Verdict.BLOCK, Verdict.REVIEW}) or
                                 (tracker_name in {"AITHER", "HDBITS", "LST", "BLUTOPIA"} and (slot_decision.verdict is Verdict.BLOCK or
                                                                (slot_decision.verdict is Verdict.REVIEW and slot_decision.requires_evidence))))

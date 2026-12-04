@@ -3250,14 +3250,8 @@ def _require_auth_for_webui():  # pyright: ignore[reportUnusedFunction]
             _handle_failed_auth(client_ip)
         # If request accepts HTML (browser), redirect to login; else 401 for API clients
         if "text/html" in (_request_header("Accept") or ""):
-<<<<<<< HEAD
-            if _request_header("Authorization"):
-                _handle_failed_auth(client_ip)
             return redirect(url_for("login_page"))
-        _handle_failed_auth(client_ip)
-=======
-            return redirect(url_for("pages.login_page"))
->>>>>>> b3571528 (fix(webui): don't blacklist an IP for API requests that sent no credentials (#1002))
+
         return jsonify({"error": "Authentication required", "success": False}), 401
 
     # For web routes
@@ -4622,7 +4616,7 @@ def login_page():
                 return resp
             # Credentials don't match persisted user
             _handle_failed_auth(get_remote_address())
-            return render_template("login.html", error="Credentials did not match", setup_mode=False)
+            return render_template("login.html", error="Credentials did not match", setup_mode=False, show_2fa=_totp_enabled())
         # No persisted user: allow UI-driven creation (first-run setup). The
         # setup code is only shown in the server console, so a visitor who
         # reaches an exposed WebUI first cannot claim the account.
@@ -4655,7 +4649,7 @@ def login_page():
             return redirect(url_for("config_page"))
         # No username/password provided
         _handle_failed_auth(get_remote_address())
-        return render_template("login.html", error="Credentials did not match", setup_mode=True)
+        return render_template("login.html", error="Credentials did not match", setup_mode=True, show_2fa=_totp_enabled())
 
     # Show 2FA field if enabled
     show_2fa = _totp_enabled()

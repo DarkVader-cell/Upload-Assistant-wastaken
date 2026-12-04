@@ -1207,7 +1207,7 @@ class Args:
             "--force-upload",
             action="store_true",
             required=False,
-            help="Force tracker uploads past tracker-specific media eligibility checks (does not bypass authentication, duplicates, or tracker bans)",
+            help="Force tracker uploads past slot-rule and tracker-specific media eligibility checks (does not bypass authentication, ordinary duplicates, or tracker bans)",
             dest="force_upload",
         )
         parser.add_argument("-dr", "--draft", action="store_true", required=False, help="Send to drafts (BEYONDHD, LST)")

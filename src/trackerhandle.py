@@ -158,7 +158,7 @@ async def recheck_dupes_after_wait(meta: Meta, config: dict[str, Any], tracker_n
     if not real_new_dupes and not new_title_releases:
         return True
 
-    slot_decision = await evaluate_slots(new_dupes, meta, tracker_name, config)
+    slot_decision = None if meta.force_upload else await evaluate_slots(new_dupes, meta, tracker_name, config)
     if slot_decision is not None and slot_decision.verdict is Verdict.ALLOW:
         logger.info(f"[green]{tracker_name}: new releases appeared during the wait, but slot rules still allow this upload.[/green]")
         return True
@@ -481,7 +481,7 @@ async def process_trackers(
                         real_new_dupes = [d for d in new_dupes if not is_in_initial(d)]
 
                         if real_new_dupes:
-                            slot_decision = await evaluate_slots(new_dupes, meta, tracker_name, config)
+                            slot_decision = None if meta.force_upload else await evaluate_slots(new_dupes, meta, tracker_name, config)
                             if tracker_name == "LST" and slot_decision is not None:
                                 meta["LST_protected_ids"] = list(slot_decision.protected_ids)
                                 target = str(meta.get("LST_trumpable_id") or meta.get("LST_reported_torrent_id") or "")
