@@ -9,6 +9,7 @@
   - Only one image host is **REQUIRED**, but configuring fallbacks is recommended.
   - Supported `img_host_x` values are documented in the [example configuration reference](example-config.md#image-host-selection-priority-list), along with their API keys and upload behavior.
   - Imgbox is currently disabled for automatic uploads; place an enabled host such as ImgBB, Pixhost, PassTheImage, or Catbox ahead of it.
+  - `freeimage` is opt-in; configure `freeimage_api`. Uploads are public and may not stay online; check tracker compatibility.
   - Use `image_upload_timeout` (5–60 seconds, default 15) to limit a stalled host before the fallback chain continues.
 
 - Default number of screenshots per upload: `screens` **REQUIRED**

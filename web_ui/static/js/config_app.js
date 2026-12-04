@@ -972,6 +972,7 @@ const DISPLAY_LABEL_OVERRIDES = {
   processLimit: "Process Limit",
   dalexni_api: "Dalexni API Key",
   catbox_userhash: "Catbox Userhash (optional)",
+  freeimage_api: "freeimage.host API Key",
   imgbb_api: "ImgBB API Key",
   lensdump_api: "LensDump API Key",
   lostimg_api: "LostImg API Key",
@@ -1253,6 +1254,7 @@ const INLINE_FIELD_HELP = {
 
 const imageHostApiKeys = {
   catbox: ["catbox_userhash"],
+  freeimage: ["freeimage_api"],
   imgbb: ["imgbb_api"],
   lensdump: ["lensdump_api"],
   lostimg: ["lostimg_api"],
@@ -1284,6 +1286,7 @@ const REDUNDANT_IMAGE_HOST_API_HELP_KEYS = new Set([
 const IMAGE_HOST_LABELS = {
   catbox: "Catbox",
   dalexni: "Dalexni",
+  freeimage: "freeimage.host",
   imgbb: "ImgBB",
   imgbox: "Imgbox",
   lensdump: "LensDump",

@@ -1047,6 +1047,7 @@ async def disc_screenshots(
                     "midnightscene",
                     "bioma",
                     "luminapix",
+                    "freeimage",
                     "passtheimage",
                     "seedpool_cdn",
                     "sharex",
@@ -1100,6 +1101,7 @@ async def disc_screenshots(
                                 "midnightscene",
                                 "bioma",
                                 "luminapix",
+                                "freeimage",
                                 "passtheimage",
                                 "seedpool_cdn",
                                 "sharex",
@@ -2644,6 +2646,7 @@ async def screenshots(
                     "midnightscene",
                     "bioma",
                     "luminapix",
+                    "freeimage",
                     "passtheimage",
                     "seedpool_cdn",
                     "sharex",
@@ -2716,6 +2719,7 @@ async def screenshots(
                                     "midnightscene",
                                     "bioma",
                                     "luminapix",
+                                    "freeimage",
                                     "passtheimage",
                                     "seedpool_cdn",
                                     "sharex",
@@ -2769,7 +2773,7 @@ async def screenshots(
                             valid_image = True
                     elif (
                         img_host
-                        in ["hdb", "lensdump", "ptscreens", "onlyimage", "dalexni", "zipline", "midnightscene", "bioma", "luminapix", "passtheimage", "seedpool_cdn", "sharex", "thrimg", "utppm"]
+                        in ["hdb", "lensdump", "ptscreens", "onlyimage", "dalexni", "zipline", "midnightscene", "bioma", "luminapix", "freeimage", "passtheimage", "seedpool_cdn", "sharex", "thrimg", "utppm"]
                         and new_size > 75000
                     ):
                         valid_image = True
