@@ -5663,6 +5663,7 @@ _TRACKER_CONFIGURATION_KEYS = frozenset(
         "bioma_api_key",
         "image_host_api_key",
         "ptgen_api",
+        "totp_secret",
     }
 )
 
