@@ -985,6 +985,7 @@ const DISPLAY_LABEL_OVERRIDES = {
   sharex_api_key: "ShareX API Key",
   thrimg_api: "THRImg API Key",
   utppm_api: "UTPPM API Key",
+  totp_secret: "TOTP Secret",
   zipline_api_key: "Zipline API Key",
   ggn_api_key: "GazelleGames API Key",
   tpdb_api_key: "ThePornDB API Key",
