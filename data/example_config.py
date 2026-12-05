@@ -1587,6 +1587,8 @@ config: dict[str, Any] = {
             "api_key": "",
             "username": "",
             "password": "",
+            # Optional Base32 TOTP secret for unattended PTP 2FA login. Keep this private.
+            "totp_secret": "",
             "announce_url": "",
         },
         "PEERGARDEN": {

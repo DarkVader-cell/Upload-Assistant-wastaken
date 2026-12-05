@@ -14,6 +14,7 @@ import aiofiles
 import cli_ui
 import click
 import httpx
+import pyotp
 from rich.markup import escape
 
 from src import payload_preview, webui_events
@@ -1586,17 +1587,29 @@ class PassThePopcorn:
             try:
                 resp = loginresponse.json()
                 if resp["Result"] == "TfaRequired":
-                    if meta.unattended and not meta.unattended_confirm:
-                        raise LoginError(f"{self.tracker}: 2FA is required in unattended mode.")  # noqa: F405
                     data["TfaType"] = "normal"
-                    with webui_events.field_prompt(
-                        "Two-factor authentication",
-                        {"Tracker": self.tracker, "2FA code": ""},
-                        focus="2FA code",
-                        hint="Enter your PassThePopcorn 2FA code to log in.",
-                    ):
-                        tfa_code = await prompt_in_thread(cli_ui.ask_string, "2FA Required: Please enter PassThePopcorn 2FA code")
-                        data["TfaCode"] = str(tfa_code or "")
+                    tracker_config = self.config.get("TRACKERS", {}).get(self.tracker, {})
+                    totp_secret = str(tracker_config.get("totp_secret", "") or "").replace(" ", "").strip()
+                    if totp_secret:
+                        try:
+                            data["TfaCode"] = pyotp.TOTP(totp_secret).now()
+                            logger.debug(f"{self.tracker}: generated a TOTP code from the configured secret")
+                        except Exception as error:
+                            if meta.unattended and not meta.unattended_confirm:
+                                raise LoginError(f"{self.tracker}: configured totp_secret is invalid.") from error  # noqa: F405
+                            logger.warning(f"{self.tracker}: configured totp_secret could not generate a code; prompting instead.", extra={"markup": False})
+                            totp_secret = ""
+                    if not totp_secret:
+                        if meta.unattended and not meta.unattended_confirm:
+                            raise LoginError(f"{self.tracker}: 2FA is required in unattended mode.")  # noqa: F405
+                        with webui_events.field_prompt(
+                            "Two-factor authentication",
+                            {"Tracker": self.tracker, "2FA code": ""},
+                            focus="2FA code",
+                            hint="Enter your PassThePopcorn 2FA code to log in.",
+                        ):
+                            tfa_code = await prompt_in_thread(cli_ui.ask_string, "2FA Required: Please enter PassThePopcorn 2FA code")
+                            data["TfaCode"] = str(tfa_code or "")
                     loginresponse = await client.post(f"{self.base_url}/ajax.php?action=login", data=data, headers=headers)
                     await asyncio.sleep(2)
                     resp = loginresponse.json()
