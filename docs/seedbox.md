@@ -11,7 +11,8 @@ The bundled installer script:
 3. Uses the current checkout if you pass `--ua-dir`, or clones/updates Upload Assistant in `~/tools/ua` by default.
 4. Creates `.venv`.
 5. Installs the base dependencies from `requirements.txt`.
-6. Creates `run-ua.sh` for easier execution.
+6. Creates a private `data/config.py` from `example_config.py` (or installs `--config-source PATH`) and synchronizes new settings without overwriting values.
+7. Creates `run-ua.sh` for easier execution.
 
 ## Quick start
 
@@ -33,6 +34,7 @@ If you just want the installer to create or update a separate checkout in `~/too
 --python VERSION        Python version for pyenv (default: 3.15.0)
 --skip-pyenv-install    Fail instead of installing pyenv automatically
 --force-update          Recreate .venv and reinstall packages
+--config-source PATH    Install an existing config.py on a new device
 -h, --help              Show this help
 ```
 
@@ -115,7 +117,7 @@ podman compose -f docker-compose.local.yml up -d --no-build upload-assistant-was
 curl -fsS http://127.0.0.1:12347/api/health
 ```
 
-For upstream ports, verification, publishing, and rollout, use the [UA maintenance skill](../skills/ua-maintenance/SKILL.md). `scripts/ua-update` requires an explicit target: `local` or `whatbox-hdd` (Destiny). Clementine SSD is not an update target. Historical handoff instructions do not imply an active UA deployment. On the operator workstation, use the `ua-seedbox-access` skill for HBD source deployments and current connection procedures.
+For upstream ports, verification, publishing, and rollout, use the [UA maintenance skill](../skills/ua-maintenance/SKILL.md). `scripts/ua-update` supports explicit targets `local`, `whatbox-hdd`, `hbd-vps`, `hbd-dedicated`, or `all`; `all` updates them sequentially and reports held/failed targets. Clementine SSD is not an update target. Historical handoff instructions do not imply an active UA deployment. On the operator workstation, use the `ua-seedbox-access` skill for HBD source deployments and current connection procedures.
 
 The current published image creates a checkout-default configuration during
 startup. Keep `UA_DATA_DIR=/Upload-Assistant` and the existing

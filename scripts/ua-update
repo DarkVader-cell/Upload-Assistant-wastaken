@@ -1,66 +1,133 @@
 #!/usr/bin/env bash
+# Update explicitly selected Upload Assistant deployments.
 set -euo pipefail
 
 repo_dir="${UA_REPO_DIR:-/home/artemis/Upload-Assistant-wastaken}"
 compose_file="${UA_COMPOSE_FILE:-/opt/yams/docker-compose.yaml}"
 env_file="${UA_COMPOSE_ENV:-/opt/yams/.env}"
+image="${UA_IMAGE:-ghcr.io/darkvader-cell/upload-assistant-wastaken:latest}"
+whatbox_env_file="${UA_WHATBOX_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/upload-assistant/whatbox.env}"
+hbd_password_file="${UA_HBD_PASSWORD_FILE:-$HOME/.config/hbd/password}"
+
 load_whatbox() {
-    local f="${UA_WHATBOX_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/upload-assistant/whatbox.env}"
-    if [[ -r "$f" ]]; then source "$f"; fi
+    if [[ -r "$whatbox_env_file" ]]; then source "$whatbox_env_file"; fi
     whatbox_user="${UA_WHATBOX_USER:-artemisprime}"
     whatbox_hdd_host="${UA_WHATBOX_HDD_HOST:-destiny.whatbox.ca}"
     whatbox_hdd_repo="${UA_WHATBOX_HDD_REPO:-/home/artemisprime/Upload-Assistant-wastaken}"
-    whatbox_image="${UA_WHATBOX_IMAGE:-ghcr.io/darkvader-cell/upload-assistant-wastaken:latest}"
+    whatbox_image="${UA_WHATBOX_IMAGE:-$image}"
+}
+
+remote_ssh() {
+    local host="$1"; shift
+    ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$host" "$@"
 }
 
 update_local() {
     echo "Updating local homelab..."
-    cd "$repo_dir"
+    cd -- "$repo_dir"
     git switch main
     git pull --ff-only origin main
     docker compose --env-file "$env_file" -f "$compose_file" pull upload-assistant
     docker compose --env-file "$env_file" -f "$compose_file" up -d --no-deps --force-recreate upload-assistant
     docker compose --env-file "$env_file" -f "$compose_file" ps upload-assistant
+    docker inspect --format 'health={{.State.Health.Status}} image={{.Image}}' upload-assistant
 }
 
-update_whatbox_client() {
-    local label="$1"
-    local host="$2"
-    local repo="$3"
-    local port="$4"
-
-    echo "Updating Whatbox ${label} client..."
+update_whatbox_hdd() {
+    load_whatbox
+    : "${UA_WHATBOX_PASSWORD:?Set UA_WHATBOX_PASSWORD in $whatbox_env_file}"
+    echo "Updating Whatbox HDD client..."
     export SSHPASS="$UA_WHATBOX_PASSWORD"
     sshpass -e ssh -4 -o PubkeyAuthentication=no -o PreferredAuthentications=password \
-        -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$whatbox_user@$host" \
+        -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$whatbox_user@$whatbox_hdd_host" \
         "set -eu
-         cd '$repo'
+         cd '$whatbox_hdd_repo'
+         if podman ps --filter name=upload-assistant-wastaken --format '{{.Names}}' | grep -qx upload-assistant-wastaken; then
+             echo 'active container found'
+         else
+             echo 'UA container is not active; refusing to start an unidentified deployment' >&2
+             exit 2
+         fi
          podman pull '$whatbox_image'
-         podman rm -f upload-assistant-wastaken 2>/dev/null || true
+         podman rm -f upload-assistant-wastaken
          podman pod rm -f upload-assistant-wastaken 2>/dev/null || true
          podman compose -f docker-compose.local.yml up -d --no-build upload-assistant-wastaken
-         podman ps --filter name=upload-assistant-wastaken --format 'table {{.Names}}\\t{{.Status}}\\t{{.Image}}'
          code=''
-         # First startup after an image update can spend more than two minutes
-         # rebuilding caches on slower seedbox storage. Keep the deployment
-         # bounded, but allow up to four minutes before declaring it unhealthy.
          for _ in \$(seq 1 120); do
-             code=\"\$(curl -sS -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:$port/api/health || true)\"
-             case \"\$code\" in 200) echo \"health=\$code\"; exit 0;; esac
+             code=\"\$(curl -sS -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:12347/api/health || true)\"
+             [ \"\$code\" = 200 ] && echo \"health=\$code\" && exit 0
              sleep 2
          done
          echo \"health check failed (last status: \$code)\" >&2
          exit 1"
 }
 
-update_whatbox_hdd() {
-    load_whatbox
-    : "${UA_WHATBOX_PASSWORD:?Set UA_WHATBOX_PASSWORD in ~/.config/upload-assistant/whatbox.env}"
-    update_whatbox_client "HDD" "$whatbox_hdd_host" "$whatbox_hdd_repo" "12347"
+update_hbd_source() {
+    local label="$1" host="$2" ssh_mode="$3"
+    local repo="${UA_HBD_REPO:-/home/artemis/apps/upload-assistant}"
+    local unit="${UA_HBD_UNIT:-ua-hbd-webui.service}"
+    local port="${UA_HBD_PORT:-15147}"
+    echo "Updating HBD ${label} source client..."
+    local command="set -eu
+repo='$repo'; unit='$unit'; port='$port'
+[ -d \"\$repo/.git\" ] || { echo \"missing checkout: \$repo\" >&2; exit 2; }
+cd \"\$repo\"
+[ -z \"\$(git diff --name-only)\" ] || { echo 'tracked changes present; refusing update' >&2; exit 2; }
+pids=\$(pgrep -f \"\$repo/.venv/bin/python .*upload.py\" || true)
+for pid in \$pids; do
+    cmd=\"\$(tr '\\0' ' ' </proc/\$pid/cmdline || true)\"
+    case \"\$cmd\" in *--webui*) ;; *) echo \"active upload process found: \$cmd\" >&2; exit 3 ;; esac
+done
+old=\$(git rev-parse HEAD)
+git fetch --no-tags origin main
+git merge --ff-only origin/main
+new=\$(git rev-parse HEAD)
+systemctl --user is-active \"\$unit\" >/dev/null
+systemctl --user restart \"\$unit\"
+code=''
+for _ in \$(seq 1 30); do
+    code=\"\$(curl -sS -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:\$port/api/health || true)\"
+    [ \"\$code\" = 200 ] && echo \"revision=\$old->\$new health=\$code\" && exit 0
+    sleep 2
+done
+echo \"health check failed (last status: \$code)\" >&2
+systemctl --user status \"\$unit\" --no-pager || true
+exit 1"
+    if [[ "$ssh_mode" == password ]]; then
+        [[ -r "$hbd_password_file" ]] || { echo "missing HBD password file: $hbd_password_file" >&2; return 2; }
+        sshpass -f "$hbd_password_file" ssh -n -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -p 6969 "artemis@$host" "$command"
+    else
+        remote_ssh "artemis@$host" "$command"
+    fi
 }
 
-case "${1:-}" in
-    local) update_local ;;
-    whatbox|whatbox-all|whatbox-hdd) update_whatbox_hdd ;;
-    *) echo 'Usage: scripts/ua-update local|whatbox-hdd (explicit target required; SSD retired)' >&2; exit 2 ;;
+run_target() {
+    case "$1" in
+        local) update_local ;;
+        whatbox|whatbox-hdd) update_whatbox_hdd ;;
+        hbd-vps) update_hbd_source "VPS" 100.106.221.89 password ;;
+        hbd-dedicated) update_hbd_source "Dedicated" 100.96.247.69 key ;;
+        *) echo "Unknown target: $1" >&2; return 2 ;;
+    esac
+}
+
+usage() {
+    echo 'Usage: scripts/ua-update local|whatbox-hdd|hbd-vps|hbd-dedicated|all' >&2
+    echo '  all updates local, Whatbox HDD, HBD VPS, and HBD Dedicated sequentially.' >&2
+}
+
+target="${1:-}"
+case "$target" in
+    local|whatbox|whatbox-hdd|hbd-vps|hbd-dedicated) run_target "$target" ;;
+    all)
+        failures=0
+        for item in local whatbox-hdd hbd-vps hbd-dedicated; do
+            if ! run_target "$item"; then
+                echo "FAILED: $item" >&2
+                failures=$((failures + 1))
+            fi
+        done
+        [ "$failures" -eq 0 ] || { echo "$failures target(s) failed or were held" >&2; exit 1; }
+        ;;
+    *) usage; exit 2 ;;
 esac

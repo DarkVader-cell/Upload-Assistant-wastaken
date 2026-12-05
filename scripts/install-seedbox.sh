@@ -6,6 +6,7 @@ PYTHON_VERSION_SET=0
 UA_DIR="${HOME}/tools/ua"
 SKIP_PYENV_INSTALL=0
 FORCE_UPDATE=0
+CONFIG_SOURCE=""
 PYENV_ROOT_DEFAULT="${HOME}/.pyenv"
 PYENV_GIT_REF="v2.8.14"
 PYENV_REPO_URL="https://github.com/pyenv/pyenv.git"
@@ -22,6 +23,7 @@ Options:
   --python VERSION        Python version for pyenv (default: 3.15.0)
   --skip-pyenv-install    Fail instead of installing pyenv automatically
   --force-update          Recreate .venv and reinstall packages
+  --config-source PATH    Copy an existing config.py into data/ (new installs only)
   --repo-url URL          Repository to clone for a new checkout (default: fork)
   -h, --help              Show this help
 EOF
@@ -161,6 +163,41 @@ install_dependencies() {
 
 }
 
+prepare_config() {
+    local config_path="${UA_DIR}/data/config.py"
+    local template="${UA_DIR}/data/example_config.py"
+    [ -f "$template" ] || fail "Bundled example config is missing: $template"
+    mkdir -p "${UA_DIR}/data"
+    if [ ! -f "$config_path" ]; then
+        if [ -n "$CONFIG_SOURCE" ]; then
+            [ -r "$CONFIG_SOURCE" ] || fail "Cannot read config source: $CONFIG_SOURCE"
+            [ "$(cd "$(dirname "$CONFIG_SOURCE")" && pwd)/$(basename "$CONFIG_SOURCE")" != "$config_path" ] || fail "--config-source already points to the destination config.py"
+            log "Installing supplied configuration"
+            cp -- "$CONFIG_SOURCE" "$config_path"
+        else
+            log "Creating initial configuration from example_config.py"
+            cp -- "$template" "$config_path"
+        fi
+        chmod 600 "$config_path"
+    elif [ -n "$CONFIG_SOURCE" ]; then
+        if [ "$FORCE_UPDATE" -ne 1 ]; then
+            fail "Refusing to replace existing config.py; rerun with --force-update to use --config-source"
+        fi
+        log "Replacing configuration from supplied source"
+        cp -- "$CONFIG_SOURCE" "$config_path"
+        chmod 600 "$config_path"
+    fi
+
+    # Add new schema keys without overwriting configured values.
+    PYTHONPATH="$UA_DIR${PYTHONPATH:+:$PYTHONPATH}" python - "$config_path" "$template" <<'PY'
+import sys
+from pathlib import Path
+from src.config_sync import sync_user_config
+sync_user_config(Path(sys.argv[1]), Path(sys.argv[2]))
+PY
+    chmod 600 "$config_path"
+}
+
 write_runner() {
     cat >"${UA_DIR}/run-ua.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -197,6 +234,11 @@ while [ "$#" -gt 0 ]; do
             FORCE_UPDATE=1
             shift
             ;;
+        --config-source)
+            [ "$#" -ge 2 ] || fail "--config-source requires a path"
+            CONFIG_SOURCE="$2"
+            shift 2
+            ;;
         --repo-url)
             [ "$#" -ge 2 ] || fail "--repo-url requires a URL"
             REPO_URL="$2"
@@ -222,6 +264,7 @@ keep_supported_venv_python
 install_python_if_needed
 clone_or_update_repo
 install_dependencies
+prepare_config
 write_runner
 
 cat <<EOF
