@@ -1774,13 +1774,14 @@ class DescriptionBuilder:
         screenshots: bool = True,
         tonemapped_header: bool = True,
         tv_info: bool = True,
-        ua_signature: bool = True,  # ci: ua_signature v5.0
+        ua_signature: bool = True,  # ci: ua_signature v5.3
         user_description: bool = True,
         music: bool = True,
         xxx: bool = True,
         dynamic_hdr_plot: bool = True,
         approved_image_hosts: Sequence[str] | None = None,
-        signature: str = "",  # ci: ua_signature v5.0
+        image_host_mapping: Mapping[str, str] | None = None,
+        signature: str = "",  # ci: ua_signature v5.3
         desc_header: str = "",
     ) -> str:
         apply_saved_draft(meta)
@@ -2088,7 +2089,21 @@ class DescriptionBuilder:
             validate_description_screenshots(final_description, meta, self.tracker)
         return final_description
 
-    async def _check_saved_pack_image_links(self, meta: Meta, approved_image_hosts: list[str]) -> dict[str, Any]:
+    @staticmethod
+    def _is_approved_image_url(raw_url: str, approved_image_hosts: Sequence[str], image_host_mapping: Mapping[str, str]) -> bool:
+        """Return True when the URL's host maps to one of the approved image-host names."""
+        hostname = (urllib.parse.urlparse(raw_url).hostname or "").lower()
+        if not hostname:
+            return False
+        host_name = hostname
+        for source_host, mapped_host in image_host_mapping.items():
+            source = source_host.lower()
+            if hostname == source or hostname.endswith(f".{source}"):
+                host_name = mapped_host
+                break
+        return host_name in approved_image_hosts
+
+    async def _check_saved_pack_image_links(self, meta: Meta, approved_image_hosts: list[str], image_host_mapping: Mapping[str, str] | None = None) -> dict[str, Any]:
         pack_images_file = Path(meta.base_dir) / "tmp" / meta.uuid / "pack_image_links.json"
         pack_images_data: dict[str, Any] = {}
         approved_hosts = set(approved_image_hosts or [])
@@ -2108,15 +2123,12 @@ class DescriptionBuilder:
                                 parsed_url: ParseResult = urllib.parse.urlparse(raw_url or "")
                                 hostname = parsed_url.netloc
 
-                                # Use suffix-based matching: check if hostname matches or is subdomain of approved host
-                                host_approved = False
-                                if not approved_hosts:
-                                    host_approved = True  # If no approved hosts specified, allow all
-                                else:
-                                    for approved_host in approved_hosts:
-                                        if hostname == approved_host or hostname.endswith(f".{approved_host}"):
-                                            host_approved = True
-                                            break
+                                # Use suffix-based matching, including tracker-specific host aliases.
+                                host_approved = not approved_hosts or self._is_approved_image_url(
+                                    raw_url,
+                                    approved_hosts,
+                                    image_host_mapping or {},
+                                )
 
                                 if host_approved:
                                     images_to_keep.append(img)
