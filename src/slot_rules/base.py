@@ -202,6 +202,8 @@ class SlotRules:
 
     TRACKER: ClassVar[str] = ""
     RULES_DATE = TRANSCRIBED
+    # Trackers that refuse single episodes once a season pack containing them is on the site.
+    PACK_CLOSES_EPISODES: ClassVar[bool] = False
 
     def __init__(self, meta: Any = None) -> None:
         # Upload metadata, for rules that use tracker data stored during the search.

@@ -177,6 +177,8 @@ async def evaluate_slots(dupes: Sequence[DupeInput], meta: Meta, tracker: str, c
                 covered.constraint_violation = True
                 return covered
             season_packs = [p for p in season_packs if has_unrecognized_cut_claim(p.name) or has_unrecognized_cut_claim(upload.name)]
+        if season_packs and rules.PACK_CLOSES_EPISODES:
+            return rules.decision(Verdict.BLOCK, "A season pack that contains this episode is already on the site.", season_packs)
         # Shared diagnostics need the exact normalized incoming profile even
         # when a provider-specific rule returns early (content gate, exact
         # duplicate, or an unknown-occupancy review).
