@@ -67,7 +67,7 @@ class AitherSlotRules(SlotRules):
     def _hybrid(profile: ReleaseProfile) -> bool:
         flags = profile.entry.get("flags") or []
         flags = flags if isinstance(flags, (list, tuple, set)) else []
-        return profile.hybrid or profile.entry.get("hybrid") is True or any(str(flag).casefold() == "hybrid" for flag in flags)
+        return profile.hybrid or profile.entry.get("hybrid") is True or "hybrid" in profile.name.casefold() or any(str(flag).casefold() == "hybrid" for flag in flags)
 
     def evaluate(self, upload: ReleaseProfile, existing: Sequence[ReleaseProfile]) -> SlotDecision | None:
         declared_hybrid = isinstance(self.meta, Meta) and (self.meta.get("AITHER_hybrid") is True or self.meta.webdv)

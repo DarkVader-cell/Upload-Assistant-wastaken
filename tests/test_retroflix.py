@@ -1,6 +1,7 @@
 # ruff: noqa: S101, S106
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -124,9 +125,9 @@ def test_network_error_does_not_log_in(tmp_path: Path, monkeypatch: pytest.Monke
     assert [request.url.path for request in requests] == ["/api/test"]
 
 
-def test_the_tracker_class_has_no_login(tmp_path: Path) -> None:
-    assert not hasattr(RetroFlix, "generate_new_api")
-    assert not getattr(RetroFlix, "optional_setup_keys", frozenset())
+def test_the_tracker_class_retains_login_fallback() -> None:
+    assert hasattr(RetroFlix, "generate_new_api")
+    assert getattr(RetroFlix, "optional_setup_keys", frozenset()) == frozenset({"username", "password"})
 
 
 LOGO = "https://image.tmdb.org/t/p/original/fictional-logo.png"

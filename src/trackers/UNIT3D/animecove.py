@@ -47,6 +47,14 @@ class AnimeCove(TmdbTvNaming, UNIT3D):
     async def get_additional_data(self, meta: Meta) -> dict[str, str]:
         return {"mod_queue_opt_in": await self.get_flag(meta, "modq")}
 
+    async def get_resolution_id(self, meta: Meta, resolution: str = "", reverse: bool = False, mapping_only: bool = False) -> dict[str, str]:
+        mapping = {"8640p": "10", "4320p": "1", "2160p": "2", "1440p": "3", "1080p": "3", "1080i": "4", "720p": "5", "576p": "6", "576i": "7", "480p": "8", "480i": "9"}
+        if mapping_only:
+            return mapping
+        if reverse:
+            return {value: key for key, value in mapping.items()}
+        return {"resolution_id": mapping.get(resolution or meta.resolution, "10")}
+
     async def get_type_id(
         self,
         meta: Meta,
