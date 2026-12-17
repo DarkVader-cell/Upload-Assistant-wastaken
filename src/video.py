@@ -74,15 +74,9 @@ class VideoManager:
                         hdr = f"{hdr} HLG"
                     if hdr_format_string == "" and "PQ" in (video_track.get("transfer_characteristics"), video_track.get("transfer_characteristics_Original")):
                         hdr = "PQ10"
-<<<<<<< HEAD
                     transfer_characteristics = str(video_track.get("transfer_characteristics_Original") or video_track.get("transfer_characteristics") or "")
                     transfer_upper = transfer_characteristics.upper()
                     if "HLG" in transfer_upper:
-=======
-                    transfer_characteristics: str = video_track.get("transfer_characteristics_Original") or ""
-                    plain_transfer = video_track.get("transfer_characteristics")
-                    if "HLG" in transfer_characteristics or (isinstance(plain_transfer, str) and "HLG" in plain_transfer):
->>>>>>> 65752018 (fix(video): detect HLG from transfer_characteristics (#1089))
                         hdr = "HLG"
                     if hdr != "HLG" and "BT.2020 (10-BIT)" in transfer_upper:
                         hdr = "WCG"

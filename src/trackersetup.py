@@ -505,7 +505,6 @@ class TrackerSetup:
         if "taoe" in group_tags:
             group_tags = "taoe"
 
-<<<<<<< HEAD
         # DesiTorrents permits otherwise-listed groups for clean WEB-DLs. The
         # presence of advertisement tags/watermarks cannot be inferred safely
         # from MediaInfo, so require an explicit confirmation and keep
@@ -522,10 +521,7 @@ class TrackerSetup:
             ):
                 return False
 
-        if tracker.upper() in ("AITHER", "CAPYBARABR", "DARKPEERS", "INFINITYHD", "LST", "LUMINARR", "SPEEDAPP", "ULCX", "VULTU", "ZENITH"):
-=======
         if tracker.upper() in ("AITHER", "ANIMECOVE", "CAPYBARABR", "DARKPEERS", "INFINITYHD", "LST", "LUMINARR", "MIDNIGHTSCENE", "SPEEDAPP", "ULCX", "VULTU", "ZENITH"):
->>>>>>> 680c5e37 (feat(add): AnimeCove (#1097))
             file_path = await self.get_banned_groups(meta, tracker)
             if file_path == "empty":
                 logger.info(f"[bold red]No banned groups found for '{tracker}'.")
