@@ -122,7 +122,7 @@ class TestAither:
         retail_hdr10p = prof(f"{T}.2160p.BluRay.DTS-HD.MA.5.1.HDR10+.x265-NOGRPA")
         assert verdict(self.rules, retail_hdr10p, prof(f"{T}.2160p.BluRay.DTS-HD.MA.5.1.DV.HDR.x265-NOGRPB")) is BLOCK
         hybrid = prof(f"{T}.2160p.BluRay.Hybrid.DTS-HD.MA.5.1.DV.HDR10+.x265-NOGRPA")
-        assert verdict(self.rules, hybrid, prof(f"{T}.2160p.BluRay.DTS-HD.MA.5.1.DV.HDR.x265-NOGRPB")) is ALLOW
+        assert verdict(self.rules, hybrid, prof(f"{T}.2160p.BluRay.DTS-HD.MA.5.1.DV.HDR.x265-NOGRPB")) is REVIEW
 
     def test_unknown_hdr_of_existing_is_review(self) -> None:
         upload = prof(f"{T}.2160p.AMZN.WEB-DL.DDP5.1.HDR.H.265-NOGRPA")

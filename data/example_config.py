@@ -535,7 +535,6 @@ config: dict[str, Any] = {
         "bluray_single_score": 89.5,
         # Set to True to add a Blu-ray.com link to the description.
         # Requires "get_bluray_info" to be set to True.
-        "add_bluray_link": False,
         # Set to True to add available Blu-ray.com cover, back, and slip images.
         # Requires "get_bluray_info" to be set to True.
         "use_bluray_images": False,
@@ -744,7 +743,6 @@ config: dict[str, Any] = {
             "sticky": False,
             # The configurations below override the DEFAULT configuration
             # AnimeCove allows at most 10 screenshots per torrent, so packs only use those of the first file
-            "add_bluray_link": True,
         },
         "ANTHELION": {
             "cli_alias": "ANT",
@@ -1941,7 +1939,6 @@ config: dict[str, Any] = {
             # Use SeedCore's own description layout. Set to False for the usual description and the settings below
             "standard_description": True,
             # The configurations below override the DEFAULT configuration when standard_description is False
-            "add_bluray_link": True,
         },
         "SEEDPOOL": {
             "anon": False,
