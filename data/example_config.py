@@ -545,6 +545,7 @@ config: dict[str, Any] = {
         # Audio spectrograms
         # Set to True to add audio spectrograms to the description.
         "add_audio_spectrogram": False,
+    "add_bluray_link": False,
         # Set to True to generate spectrograms for all audio streams.
         "process_all_audio_spectrogram": False,
         # Seconds from the beginning of each selected stream to analyse.
