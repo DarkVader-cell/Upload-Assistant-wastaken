@@ -63,7 +63,6 @@ class NameComponents:
     year: str
     resolution: str
     audio: str
-    hardcoded_subs: str
     service: str
     season: str
     episode: str
@@ -130,7 +129,6 @@ def build_name_components(meta: Meta) -> NameComponents:
         year=year,
         resolution=resolution,
         audio=meta.audio,
-        hardcoded_subs="HC" if meta.hardcoded_subs else "",
         service=_name_text(meta.service),
         season=season,
         episode=episode,
