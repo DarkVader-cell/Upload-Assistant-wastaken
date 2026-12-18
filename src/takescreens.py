@@ -2670,13 +2670,9 @@ async def screenshots(
             original_time = ss_times[original_index] if original_index < len(ss_times) else None
 
             for attempt in range(1, retry_attempts + 1):
-                if attempt == 1 and original_time is not None:
-                    seen_times: set[float] = {float(original_time)}
+                if original_time is not None:
                     for offset in retry_offsets:
-                        adjusted_time = max(0.0, float(original_time) + offset)
-                        if adjusted_time in seen_times:
-                            continue
-                        seen_times.add(adjusted_time)
+                        adjusted_time = max(0, float(original_time) + offset)
                         logger.info(
                             f"[yellow]Retaking screenshot for: {image_path} (Attempt {attempt}/{retry_attempts}) at {adjusted_time:.2f}s (offset {offset:+.2f}s)[/yellow]"
                         )
