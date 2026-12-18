@@ -222,7 +222,11 @@ def _migrate_4(db: sqlite3.Connection, _data_dir: Path) -> None:
     db.execute("CREATE INDEX history_items_path ON history_items (path)")
 
 
-MIGRATIONS: tuple[Callable[[sqlite3.Connection, Path], None], ...] = (_migrate_1, _migrate_2, _migrate_3, _migrate_4)
+def _migrate_5(db: sqlite3.Connection, _data_dir: Path) -> None:
+    db.execute("CREATE INDEX history_ids_lookup ON history_ids (provider, UPPER(REPLACE(value, '-', '')))")
+
+
+MIGRATIONS: tuple[Callable[[sqlite3.Connection, Path], None], ...] = (_migrate_1, _migrate_2, _migrate_3, _migrate_4, _migrate_5)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

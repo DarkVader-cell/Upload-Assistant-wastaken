@@ -861,9 +861,7 @@ def _id_exists(providers: tuple[str, ...], values: list[str]) -> tuple[str, list
         return "0", []
     provider_marks = ", ".join("?" for _ in providers)
     value_marks = ", ".join("?" for _ in values)
-    clause = (
-        f"EXISTS (SELECT 1 FROM history_ids i WHERE i.item_id = history_items.id AND i.provider IN ({provider_marks}) AND UPPER(REPLACE(i.value, '-', '')) IN ({value_marks}))"  # noqa: S608
-    )
+    clause = f"history_items.id IN (SELECT i.item_id FROM history_ids i WHERE i.provider IN ({provider_marks}) AND UPPER(REPLACE(i.value, '-', '')) IN ({value_marks}))"  # noqa: S608
     return clause, [*providers, *values]
 
 
@@ -1065,8 +1063,9 @@ def list_items(
             if row_outcome in page["counts"]:
                 page["counts"][row_outcome] = int(count)
         page["total"] = int(db.execute(f"SELECT COUNT(*) FROM history_items {page_where}", page_parameters).fetchone()[0])  # noqa: S608
+        newest_first = "finished_at" if search.strip() == "" and not (tracker or tracker_status or has_requests) else "+finished_at"
         rows = db.execute(
-            f"SELECT {', '.join(_SUMMARY_COLUMNS)} FROM history_items {page_where} ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",  # noqa: S608
+            f"SELECT {', '.join(_SUMMARY_COLUMNS)} FROM history_items {page_where} ORDER BY {newest_first} DESC, id DESC LIMIT ? OFFSET ?",  # noqa: S608
             [*page_parameters, limit, offset],
         ).fetchall()
         items = [_row_dict(_SUMMARY_COLUMNS, row) for row in rows]
