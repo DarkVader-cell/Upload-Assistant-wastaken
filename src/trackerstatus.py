@@ -47,7 +47,8 @@ def requires_english_subtitles_for_non_english_audio(meta: Meta, tracker: str) -
 
 
 async def _call_tracker_checks(tracker: Any, meta: Meta) -> bool:
-    """Call tracker checks; trackers without them pass."""    check = getattr(tracker, "get_additional_checks", None)
+    """Call tracker checks; trackers without them pass."""
+    check = getattr(tracker, "get_additional_checks", None)
     if check is None:
         return True
     return bool(await check(meta) if inspect.iscoroutinefunction(check) else check(meta))
