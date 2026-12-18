@@ -34,7 +34,6 @@ def _languages_only(tracker: str, language: str) -> str:
                 "music",
                 "xxx",
                 "dynamic_hdr_plot",
-                "main_screenshots",
             ),
             False,
         )
